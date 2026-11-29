@@ -75,6 +75,16 @@ body.dark .adg-check:hover {
 body.dark .adg-check input[type="checkbox"] {
 	border-color: rgba(255,255,255,.5);
 }
+.adg-log-actions {
+	display: flex;
+	gap: 6px;
+	margin-top: 6px;
+	flex-wrap: wrap;
+}
+.adg-log-actions .btn {
+	border-radius: 7px;
+	padding: 4px 11px;
+}
 .adg-log-pane {
 	height: 60vh;
 	min-height: 360px;
@@ -113,7 +123,7 @@ body.dark .adg-log-pane { border-color: rgba(255,255,255,.1); }
 	<%end%>
 </div>
 <pre id="cbid.logview.1.conf" class="adg-log-pane" style="line-height:1.35 !important"></pre>
-<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;">
+<div class="adg-log-actions">
 	<input type="button" class="btn cbi-button cbi-button-apply" id="apply_update_button" value="<%:dellog%>" onclick="return apply_del_log()"/>
 	<input type="button" class="btn cbi-button cbi-button-apply" value="<%:download log%>" onclick="return download_log()"/>
 </div>
