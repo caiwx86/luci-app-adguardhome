@@ -28,10 +28,12 @@ jobs:
           - version: "23.05.5"
             label: "OpenWrt 23.05 (ipk)"
             sdk_url: "https://downloads.openwrt.org/releases/23.05.5/targets/x86/64/openwrt-sdk-23.05.5-x86-64_gcc-12.3.0_musl.Linux-x86_64.tar.xz"
+            source_url: "https://github.com/openwrt/openwrt/archive/refs/tags/v23.05.5.tar.gz"
             archive: "xz"
           - version: "24.10.0"
             label: "OpenWrt 24.10 (apk)"
             sdk_url: "https://downloads.openwrt.org/releases/24.10.0/targets/x86/64/openwrt-sdk-24.10.0-x86-64_gcc-13.3.0_musl.Linux-x86_64.tar.zst"
+            source_url: "https://github.com/openwrt/openwrt/archive/refs/tags/v24.10.0.tar.gz"
             archive: "zst"
     steps:
       - uses: actions/checkout@v4
@@ -85,6 +87,15 @@ jobs:
           rsync -a --exclude='.git' --exclude='.github' --exclude='dist' \
             "$GITHUB_WORKSPACE/" /tmp/sdk/package/luci-app-adguardhome/
           cd /tmp/sdk
+          # The SDK omits the base package sources; add them from the matching
+          # OpenWrt release so libnl-tiny, lua and ucode can be built.
+          curl -fL --retry 5 --retry-delay 5 --retry-all-errors \
+            --connect-timeout 20 --max-time 300 \
+            -o /tmp/openwrt-src.tar.gz "${{ matrix.source_url }}"
+          rm -rf /tmp/openwrt-src
+          mkdir -p /tmp/openwrt-src
+          tar -xzf /tmp/openwrt-src.tar.gz -C /tmp/openwrt-src --strip-components=1
+          cp -a /tmp/openwrt-src/package/. /tmp/sdk/package/
           ok=0
           for i in 1 2 3; do
             if ./scripts/feeds update luci packages; then
