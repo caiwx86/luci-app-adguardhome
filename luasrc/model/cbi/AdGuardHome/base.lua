@@ -14,16 +14,17 @@ local function read_dns_port(path)
 	local f = io.open(path, "r")
 	if not f then return nil end
 	local in_dns = false
-	local port
+	-- AdGuard Home uses DNS port 53 when the YAML value is empty or omitted.
+	local port = "53"
 	for line in f:lines() do
-		if line:match("^dns:%s*$") then
+		if line:match("^dns:%s*$") or line:match("^dns:%s*#") then
 			in_dns = true
 		elseif line:match("^%S") then
 			in_dns = false
 		elseif in_dns then
 			local p = line:match("^%s+port:%s*(%d+)")
 			if p then
-				port = p
+				port = p == "0" and "53" or p
 				break
 			end
 		end
