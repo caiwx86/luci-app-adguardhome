@@ -8,7 +8,7 @@ include $(TOPDIR)/rules.mk
 PKG_NAME:=luci-app-adguardhome
 PKG_MAINTAINER:=kenzok8
 PKG_VERSION:=1.0
-PKG_RELEASE:=15
+PKG_RELEASE:=16
 
 LUCI_TITLE:=LuCI app for AdGuardHome
 LUCI_PKGARCH:=all
@@ -70,6 +70,11 @@ if [ -z "$${IPKG_INSTROOT}" ]; then
 	ucitrack_del "AdGuardHome"
 	[ -n "$(uci show ucitrack 2>/dev/null | grep -c 'AdGuardHome')" ] || true
 	uci commit ucitrack 2>/dev/null
+	# Leave dnsmasq on the standard port if the package is removed while
+	# the exchange mode had moved it to 253.
+	uci -q set dhcp.@dnsmasq[0].port='53'
+	uci -q commit dhcp
+	/etc/init.d/dnsmasq restart >/dev/null 2>&1
 fi
 exit 0
 endef

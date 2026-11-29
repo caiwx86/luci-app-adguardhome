@@ -141,28 +141,28 @@
 		<input type="radio" name="<%=cbid%>.pick" value="redirect"<%= value == "redirect" and " checked" or "" %> />
 		<span class="adg-redir-text">
 			<span class="adg-redir-title">53 端口劫持 <span class="adg-redir-badge">推荐</span></span>
-			<span class="adg-redir-desc">把发往路由器的 53 端口 DNS 请求重定向到 AdGuard Home，客户端继续使用路由器地址即可；自动适配 fw4 nftables 与 fw3 iptables。</span>
+			<span class="adg-redir-desc">把发往路由器的 53 端口 DNS 请求重定向到 AdGuard Home，客户端继续使用路由器地址即可；AdGuardHome=1953，dnsmasq=53，自动适配 fw4 nftables 与 fw3 iptables。</span>
 		</span>
 	</label>
 	<label class="adg-redir-option <%= value == "dnsmasq-upstream" and "is-active" or "" %>">
 		<input type="radio" name="<%=cbid%>.pick" value="dnsmasq-upstream"<%= value == "dnsmasq-upstream" and " checked" or "" %> />
 		<span class="adg-redir-text">
 			<span class="adg-redir-title">作为 dnsmasq 上游</span>
-			<span class="adg-redir-desc">由 dnsmasq 把 DNS 查询转发给 AdGuard Home，保留 DHCP 与本地域名解析；不劫持 53 端口。</span>
+			<span class="adg-redir-desc">由 dnsmasq 把 DNS 查询转发给 AdGuard Home，保留 DHCP 与本地域名解析；dnsmasq=53，AdGuardHome=1953，不劫持 53 端口。</span>
 		</span>
 	</label>
 	<label class="adg-redir-option <%= value == "exchange" and "is-active" or "" %>">
 		<input type="radio" name="<%=cbid%>.pick" value="exchange"<%= value == "exchange" and " checked" or "" %> />
 		<span class="adg-redir-text">
 			<span class="adg-redir-title">替代 dnsmasq</span>
-			<span class="adg-redir-desc">AdGuard Home 直接监听 53 端口，dnsmasq 改到其他端口；可能与依赖 53 端口的插件冲突。</span>
+			<span class="adg-redir-desc">AdGuard Home 直接监听 53 端口，dnsmasq 自动改到 253；可能与依赖 53 端口的插件冲突。</span>
 		</span>
 	</label>
 	<label class="adg-redir-option <%= value == "none" and "is-active" or "" %>">
 		<input type="radio" name="<%=cbid%>.pick" value="none"<%= value == "none" and " checked" or "" %> />
 		<span class="adg-redir-text">
 			<span class="adg-redir-title">不接管 DNS</span>
-			<span class="adg-redir-desc">只运行 AdGuard Home，不修改路由器 DNS；适合仅使用 Web 面板或手动配置上游。</span>
+			<span class="adg-redir-desc">只运行 AdGuard Home，不修改路由器 DNS；AdGuardHome=1953，dnsmasq=53，适合仅使用 Web 面板或手动配置上游。</span>
 		</span>
 	</label>
 </div>

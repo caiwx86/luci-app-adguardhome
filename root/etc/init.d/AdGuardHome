@@ -37,7 +37,7 @@ set_forward_dnsmasq()
 	uci -q delete dhcp.@dnsmasq[0].resolvfile
 	uci -q set dhcp.@dnsmasq[0].noresolv=1
 	uci -q commit dhcp
-	/etc/init.d/dnsmasq restart
+	/etc/init.d/dnsmasq restart 9>&- >/dev/null 2>&1
 }
 
 stop_forward_dnsmasq()
@@ -59,7 +59,7 @@ stop_forward_dnsmasq()
 		uci -q delete dhcp.@dnsmasq[0].noresolv
 	fi
 	uci -q commit dhcp
-	/etc/init.d/dnsmasq restart
+	/etc/init.d/dnsmasq restart 9>&- >/dev/null 2>&1
 }
 
 # Redirect rules are installed either with nftables (fw4, the default on
@@ -386,8 +386,27 @@ repair_service()
 			echo "binary is missing: $binpath"
 			return 1
 		fi
+		local want_agh want_dns current_agh
+		case "$redirect" in
+		exchange)
+			want_agh=53
+			want_dns=253
+			;;
+		*)
+			want_agh=1953
+			want_dns=53
+			;;
+		esac
+		current_agh="$(config_editor "dns.port" "" "$configpath" 2>/dev/null)"
 		if _isrunning; then
-			echo "service is running"
+			if [ "$current_agh" != "$want_agh" ] || ! port_has_agh "$want_agh" || ! port_owned_by_dnsmasq "$want_dns"; then
+				echo "DNS ports are not in the expected state; restarting"
+				stop
+				start
+				changed=1
+			else
+				echo "service is running"
+			fi
 		else
 			echo "starting service"
 			start
@@ -410,11 +429,10 @@ repair_service()
 
 force_reload(){
 	config_load "${CONFIGURATION}"
-	if _isrunning; then
-		procd_send_signal "$CONFIGURATION"
-	else
-		start
-	fi
+	# A signal restart keeps the old process alive for a moment and can
+	# collide with the new listener on port 53; do a full stop/start.
+	stop
+	start
 }
 
 get_tz()
@@ -635,6 +653,129 @@ dns_query_ok()
 	fi
 }
 
+port_owned_by_dnsmasq()
+{
+	local pid
+	for pid in $(port_pids "$1"); do
+		[ "$(pid_name "$pid")" = "dnsmasq" ] && return 0
+	done
+	return 1
+}
+
+stop_agh_processes()
+{
+	local binname pids pid i=0
+	[ -n "$binpath" ] || return 1
+	binname="$(basename "$binpath")"
+	[ -n "$binname" ] || return 1
+	pids="$(pgrep "$binname" 2>/dev/null)"
+	[ -z "$pids" ] && return 0
+
+	for pid in $pids; do
+		logger -t AdGuardHome "stopping old AdGuardHome process $pid"
+		kill -TERM "$pid" 2>/dev/null
+	done
+	while [ "$i" -lt 10 ]; do
+		pgrep "$binname" >/dev/null 2>&1 || return 0
+		sleep 1
+		i=$((i + 1))
+	done
+	for pid in $(pgrep "$binname" 2>/dev/null); do
+		logger -t AdGuardHome "force-killing stuck AdGuardHome process $pid"
+		kill -KILL "$pid" 2>/dev/null
+	done
+	sleep 1
+	! pgrep "$binname" >/dev/null 2>&1
+}
+
+ensure_dnsmasq_port()
+{
+	local want="$1" current
+	current="$(uci -q get dhcp.@dnsmasq[0].port)"
+	[ -z "$current" ] && current=53
+
+	if [ "$current" = "$want" ] && port_owned_by_dnsmasq "$want"; then
+		return 0
+	fi
+
+	if ! port_free "$want" && ! port_owned_by_dnsmasq "$want"; then
+		free_port_force "$want" "dnsmasq" || true
+	fi
+
+	if restart_dnsmasq_on "$want" "$current"; then
+		return 0
+	fi
+
+	# Last resort: stop, free and start again.
+	logger -t AdGuardHome "dnsmasq restart on $want failed, retrying with stop/start"
+	/etc/init.d/dnsmasq stop 9>&- >/dev/null 2>&1
+	sleep 1
+	free_port_force "$want" "dnsmasq" || true
+	uci -q set dhcp.@dnsmasq[0].port="$want"
+	uci -q commit dhcp
+	/etc/init.d/dnsmasq start 9>&- >/dev/null 2>&1
+	wait_port_listen "$want" 15
+}
+
+restore_normal_dns()
+{
+	[ -n "$configpath" ] || config_get configpath $CONFIGURATION configpath "/etc/AdGuardHome.yaml"
+	config_editor "dns.port" "1953" "$configpath" 2>/dev/null
+	ensure_dnsmasq_port 53
+}
+
+prepare_dns_ports()
+{
+	local mode="$1" want_agh want_dns attempt=0
+
+	case "$mode" in
+	exchange)
+		want_agh=53
+		want_dns=253
+		;;
+	*)
+		want_agh=1953
+		want_dns=53
+		;;
+	esac
+
+	logger -t AdGuardHome "preparing DNS ports for $mode (AGH $want_agh, dnsmasq $want_dns)"
+
+	# The old instance must be gone before dnsmasq is moved.  Otherwise AGH
+	# can still hold 53 when the new process starts: UDP bind may succeed via
+	# SO_REUSEADDR while TCP fails with EADDRINUSE.
+	stop_agh_processes || true
+
+	# Move dnsmasq first.  In exchange mode this releases 53 before AGH
+	# starts; in the other modes it moves dnsmasq back to 53.
+	if ! ensure_dnsmasq_port "$want_dns"; then
+		logger -t AdGuardHome "warning: dnsmasq is not listening on $want_dns"
+	fi
+
+	# Free the AGH target port from anything left (stale AGH, a foreign
+	# resolver or a dnsmasq that refused to move).  Escalate and retry.
+	while [ "$attempt" -lt 3 ]; do
+		port_free "$want_agh" && break
+		if port_owned_by_dnsmasq "$want_agh"; then
+			ensure_dnsmasq_port "$want_dns" || true
+			if port_owned_by_dnsmasq "$want_agh"; then
+				logger -t AdGuardHome "dnsmasq still holds $want_agh; not killing DHCP"
+				break
+			fi
+		fi
+		free_port_force "$want_agh" "agh" || true
+		attempt=$((attempt + 1))
+		sleep 1
+	done
+	if ! port_free "$want_agh"; then
+		logger -t AdGuardHome "warning: AGH port $want_agh is still busy"
+	fi
+
+	config_editor "dns.port" "$want_agh" "$configpath" || true
+	wait_port_free "$want_agh" 5 || true
+	return 0
+}
+
 rollback_exchange()
 {
 	local old_agh="$1" new_dns="$2" binname pid
@@ -810,8 +951,9 @@ _do_redirect()
 	local ipv6_server=1
 	local enabled="$1"
 	local rc=0
-	local prep_failed=0
-	ADG_NEW_PORT=""
+
+	# Refresh UCI so the committed redirect mode and old_* state are current.
+	config_load "$CONFIGURATION"
 
 	if command -v flock >/dev/null 2>&1; then
 		mkdir -p /var/lock
@@ -842,33 +984,18 @@ _do_redirect()
 
 	uci -q get dhcp.@dnsmasq[0].port >/dev/null 2>&1 || uci -q set dhcp.@dnsmasq[0].port="53"
 
-	if [ "$old_enabled" = "1" ] && [ "$old_redirect" = "exchange" ]; then
-		AdGuardHome_PORT="$(uci -q get dhcp.@dnsmasq[0].port)"
-	fi
-
 	if [ "$old_redirect" != "$redirect" ] || [ "$old_port" != "$AdGuardHome_PORT" ] || { [ "$old_enabled" = "1" ] && [ "$enabled" = "0" ]; }; then
 		if [ "$old_redirect" != "none" ]; then
 			if [ "$old_redirect" = "redirect" ] && [ "$old_port" != "0" ]; then
 				clear_redirect_rules "$old_port" "$ipv6_server"
 			elif [ "$old_redirect" = "dnsmasq-upstream" ]; then
 				stop_forward_dnsmasq "$old_port"
-			elif [ "$old_redirect" = "exchange" ]; then
-				rm_port53 || prep_failed=1
 			fi
 		fi
 	elif [ "$old_enabled" = "1" ] && [ "$enabled" = "1" ]; then
 		if [ "$old_redirect" = "redirect" ] && [ "$old_port" != "0" ]; then
 			clear_redirect_rules "$old_port" "$ipv6_server"
 		fi
-	fi
-
-	if [ -n "$ADG_NEW_PORT" ]; then
-		AdGuardHome_PORT="$ADG_NEW_PORT"
-		ADG_NEW_PORT=""
-	fi
-	if [ "$prep_failed" = "1" ]; then
-		echo -n "0" > /var/run/AdGredir
-		return 1
 	fi
 
 	# Only touch the UCI state when it really changes; otherwise every firewall
@@ -894,7 +1021,7 @@ _do_redirect()
 		set_forward_dnsmasq "$AdGuardHome_PORT" || rc=1
 		;;
 	exchange)
-		use_port53 || rc=1
+		# Ports were prepared in start_service before AGH was launched.
 		;;
 	esac
 
@@ -910,14 +1037,6 @@ _do_redirect()
 		echo -n "0" > /var/run/AdGredir
 		return 1
 	fi
-	if [ -n "$ADG_NEW_PORT" ] && [ "$ADG_NEW_PORT" != "$AdGuardHome_PORT" ]; then
-		AdGuardHome_PORT="$ADG_NEW_PORT"
-		uci -q delete AdGuardHome.@AdGuardHome[0].old_port
-		uci -q add_list AdGuardHome.@AdGuardHome[0].old_port="$AdGuardHome_PORT"
-		uci -q commit AdGuardHome
-		ADG_NEW_PORT=""
-	fi
-
 	if [ "$rc" = "0" ] && [ "$redirect" != "none" ]; then
 		echo -n "1" > /var/run/AdGredir
 	fi
@@ -1000,6 +1119,14 @@ boot_service() {
 	config_get waitonboot $CONFIGURATION waitonboot "0"
 	config_get_bool enabled $CONFIGURATION enabled 0
 	config_get binpath $CONFIGURATION binpath "/usr/bin/AdGuardHome"
+	config_get configpath $CONFIGURATION configpath "/etc/AdGuardHome.yaml"
+
+	# A disabled service must not leave dnsmasq on the exchange port after a
+	# reboot, even when the core binary is missing.
+	if [ "$enabled" = "0" ]; then
+		stop_agh_processes || true
+		restore_normal_dns || true
+	fi
 
 	# start_service() also handles the missing-binary case by downloading the
 	# core in the background, so call it when the service is enabled.
@@ -1071,6 +1198,8 @@ backup() {
 start_service() {
 	rm -f /var/run/AdGserverdis >/dev/null 2>&1
 	config_load "${CONFIGURATION}"
+	local start_token="$$-$(date +%s)"
+	echo "$start_token" > /var/run/AdGstarttoken
 
 	config_get hashpass $CONFIGURATION hashpass ""
 	config_get configpath $CONFIGURATION configpath "/etc/AdGuardHome.yaml"
@@ -1093,15 +1222,9 @@ start_service() {
 
 	if [ "$enabled" = "0" ]; then
 		_do_redirect 0
-		local binpid
 		config_get binpath $CONFIGURATION binpath "/usr/bin/AdGuardHome"
-		# 用进程名匹配，避免 pgrep -f 自匹配
-		binpid=$(pgrep "${binpath##*/}" 2>/dev/null | head -1)
-		if [ -n "$binpid" ]; then
-			kill -TERM "$binpid" 2>/dev/null
-			sleep 1
-			kill -KILL "$binpid" 2>/dev/null
-		fi
+		stop_agh_processes || true
+		restore_normal_dns || true
 		return
 	fi
 
@@ -1115,6 +1238,8 @@ start_service() {
 		restore
 	fi
 	mkdir -p "$workdir/data"
+	mkdir -p "$workdir/data/filters"
+	chmod 700 "$workdir" "$workdir/data" "$workdir/data/filters" 2>/dev/null
 
 	local cwdfs
 	cwdfs="$(get_filesystem "$workdir")"
@@ -1170,42 +1295,32 @@ start_service() {
 
 	config_get user $CONFIGURATION user ""
 	config_get group $CONFIGURATION group ""
+	if [ -n "$user" ]; then
+		if [ -n "$group" ]; then
+			chown -R "$user:$group" "$workdir" 2>/dev/null
+		else
+			chown -R "$user" "$workdir" 2>/dev/null
+		fi
+	fi
 	config_get gc $CONFIGURATION gc "0"
 	config_get maxprocs $CONFIGURATION maxprocs "0"
 	config_get memlimit $CONFIGURATION memlimit "0"
 	config_get_bool jail $CONFIGURATION jail 0
 
-	# Make sure the configured DNS port is not held by a stale/foreign
-	# process. dnsmasq is moved by the mode switch, not killed here, so a
-	# partial exchange state does not lose DHCP/DNS.
-	local agh_port occupant=0 pid pname curr_dns
-	if [ -n "$configpath" ]; then
-		agh_port="$(config_editor "dns.port" "" "$configpath" "1")"
-		if [ -n "$agh_port" ] && ! port_free "$agh_port"; then
-			for pid in $(port_pids "$agh_port"); do
-				pname="$(pid_name "$pid")"
-				if [ "$pname" = "dnsmasq" ]; then
-					occupant=1
-				elif [ "$pname" = "AdGuardHome" ] || [ "$pname" = "$(basename "$binpath")" ]; then
-					occupant=2
-				fi
-			done
-			if [ "$occupant" = "2" ]; then
-				logger -t AdGuardHome "AGH port $agh_port held by AdGuardHome; procd will replace it"
-			elif [ "$occupant" = "1" ]; then
-				curr_dns="$(uci -q get dhcp.@dnsmasq[0].port)"
-				if [ "$agh_port" != "53" ] && [ "$curr_dns" = "$agh_port" ]; then
-					logger -t AdGuardHome "moving dnsmasq from AGH port $agh_port to 53"
-					restart_dnsmasq_on 53 "$agh_port" || true
-				else
-					logger -t AdGuardHome "AGH port $agh_port held by dnsmasq; mode switch will handle it"
-				fi
-			else
-				logger -t AdGuardHome "freeing AGH port $agh_port from stale process"
-				free_port_force "$agh_port" "start" || true
-			fi
-		fi
+	# The bypass plugin wants AdGuardHome to take over port 53.  Decide this
+	# before the port preparation so AGH starts on 53, not after it already
+	# started on 1953.
+	local bypass_global="$(uci get bypass.@global[0].global_server 2>/dev/null)"
+	local bypass_adg="$(uci get bypass.@global[0].adguardhome 2>/dev/null)"
+	local dnsmasq_port="$(uci get dhcp.@dnsmasq[0].port 2>/dev/null)"
+	if [ -n "$bypass_global" ] && [ "$bypass_adg" = "1" ] && [ "$dnsmasq_port" = "53" ] &&
+		[ "$(uci -q get AdGuardHome.AdGuardHome.redirect)" != "exchange" ]; then
+		uci -q set AdGuardHome.AdGuardHome.redirect='exchange'
+		uci -q commit AdGuardHome
 	fi
+	redirect="$(uci -q get AdGuardHome.AdGuardHome.redirect 2>/dev/null)"
+	[ -z "$redirect" ] && redirect="none"
+	prepare_dns_ports "$redirect"
 
 	procd_open_instance
 	get_tz
@@ -1255,7 +1370,10 @@ start_service() {
 	fi
 
 	procd_set_param command $binpath $ADDITIONAL_ARGS
-	procd_set_param file "$configpath" "/etc/hosts" "/etc/config/AdGuardHome"
+	# Do not watch the YAML: AGH itself writes it when settings are changed
+	# in its web UI, and restarting the daemon on every write causes port
+	# races.  The LuCI YAML editor reloads explicitly in its on_commit.
+	procd_set_param file "/etc/hosts"
 	procd_close_instance
 
 	if [ -f "$configpath" ]; then
@@ -1273,26 +1391,25 @@ start_service() {
 
 	echo "AdGuardHome service enabled (switch=$enabled)"
 
-	(sleep 30 && \
-		pgrep "${binpath##*/}" >/dev/null 2>&1 || { \
-			logger -t AdGuardHome "no process found after 30s, canceling redirect"; \
-			_do_redirect 0; \
-		}) &
+	(sleep 15
+		[ "$(cat /var/run/AdGstarttoken 2>/dev/null)" = "$start_token" ] || exit 0
+		[ "$(uci -q get AdGuardHome.AdGuardHome.enabled 2>/dev/null)" = "1" ] || exit 0
+		local_dns_port="$(config_editor "dns.port" "" "$configpath" 2>/dev/null)"
+		if [ -n "$local_dns_port" ] && ! port_has_agh "$local_dns_port"; then
+			logger -t AdGuardHome "AGH is not listening on $local_dns_port after 15s; restoring dnsmasq on 53"
+			restore_normal_dns
+			_do_redirect 0
+		fi) 9>&- &
 
-	local bypass_global="$(uci get bypass.@global[0].global_server 2>/dev/null)"
-	local bypass_adg="$(uci get bypass.@global[0].adguardhome 2>/dev/null)"
-	local dnsmasq_port="$(uci get dhcp.@dnsmasq[0].port 2>/dev/null)"
-	if [ -n "$bypass_global" ] && [ "$bypass_adg" = "1" ] && [ "$dnsmasq_port" = "53" ]; then
-		uci -q set AdGuardHome.AdGuardHome.redirect='exchange'
-		uci commit AdGuardHome
-		do_redirect 1
-	fi
 }
 
 reload_service()
 {
 	rm -f /var/run/AdGlucitest >/dev/null 2>&1
 	echo "AdGuardHome reloading"
+	# "reload" must not start a second instance while the old one still
+	# holds port 53; stop first, then start with the port preparation.
+	stop
 	start
 }
 
@@ -1354,6 +1471,14 @@ stop_service()
 			done
 		) &
 	fi
+
+	# A plain stop must not leave dnsmasq on the exchange port.  If AGH is
+	# not running after the stop, put dnsmasq back on 53 and AGH on 1953.
+	(
+		sleep 5
+		[ "$(uci -q get AdGuardHome.AdGuardHome.enabled 2>/dev/null)" = "1" ] && exit 0
+		restore_normal_dns
+	) 9>&- &
 }
 
 boot() {
