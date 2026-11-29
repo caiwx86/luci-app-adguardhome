@@ -250,7 +250,7 @@
 
 /* Enable is a native Flag (so it saves correctly); style only its exact
  * input as a switch. Do not use a custom template for form fields here. */
-.adg-wrap .cbi-value-field .cbi-checkbox input[name="cbid.AdGuardHome.AdGuardHome.enabled"] {
+.adg-wrap .cbi-value-field .cbi-checkbox input[data-widget-id="widget.cbid.AdGuardHome.AdGuardHome.enabled"] {
 	-webkit-appearance: none !important;
 	appearance: none !important;
 	width: 48px !important;
@@ -271,7 +271,7 @@
 	vertical-align: middle;
 	transition: background .18s ease;
 }
-.adg-wrap .cbi-value-field .cbi-checkbox input[name="cbid.AdGuardHome.AdGuardHome.enabled"]::after {
+.adg-wrap .cbi-value-field .cbi-checkbox input[data-widget-id="widget.cbid.AdGuardHome.AdGuardHome.enabled"]::after {
 	content: "";
 	position: absolute;
 	top: 3px;
@@ -283,13 +283,13 @@
 	box-shadow: 0 1px 4px rgba(0,0,0,.18);
 	transition: transform .18s ease;
 }
-.adg-wrap .cbi-value-field .cbi-checkbox input[name="cbid.AdGuardHome.AdGuardHome.enabled"]:checked {
+.adg-wrap .cbi-value-field .cbi-checkbox input[data-widget-id="widget.cbid.AdGuardHome.AdGuardHome.enabled"]:checked {
 	background: rgba(74,160,101,.72) !important;
 }
-.adg-wrap .cbi-value-field .cbi-checkbox input[name="cbid.AdGuardHome.AdGuardHome.enabled"]:checked::after {
+.adg-wrap .cbi-value-field .cbi-checkbox input[data-widget-id="widget.cbid.AdGuardHome.AdGuardHome.enabled"]:checked::after {
 	transform: translateX(22px);
 }
-.adg-wrap .cbi-value-field .cbi-checkbox input[name="cbid.AdGuardHome.AdGuardHome.enabled"]:focus-visible {
+.adg-wrap .cbi-value-field .cbi-checkbox input[data-widget-id="widget.cbid.AdGuardHome.AdGuardHome.enabled"]:focus-visible {
 	outline: 2px solid rgba(0,122,255,.45);
 	outline-offset: 2px;
 }
@@ -456,17 +456,135 @@
 }
 
 /* Native Flag input: suppress theme check glyph and draw a real knob. */
-.adg-wrap .cbi-value-field .cbi-checkbox input[name="cbid.AdGuardHome.AdGuardHome.enabled"]::before,
-.adg-wrap .cbi-value-field .cbi-checkbox input[name="cbid.AdGuardHome.AdGuardHome.enabled"]::after {
+.adg-wrap .cbi-value-field .cbi-checkbox input[data-widget-id="widget.cbid.AdGuardHome.AdGuardHome.enabled"]::before,
+.adg-wrap .cbi-value-field .cbi-checkbox input[data-widget-id="widget.cbid.AdGuardHome.AdGuardHome.enabled"]::after {
 	content: none !important;
 	display: none !important;
 	border: 0 !important;
 }
-.adg-wrap .cbi-value-field .cbi-checkbox input[name="cbid.AdGuardHome.AdGuardHome.enabled"] {
+.adg-wrap .cbi-value-field .cbi-checkbox input[data-widget-id="widget.cbid.AdGuardHome.AdGuardHome.enabled"] {
 	background-color: rgba(128,128,128,.24) !important;
 	background-image: radial-gradient(circle at 13px 50%, #fff 0 10px, rgba(255,255,255,0) 10.5px) !important;
 }
-.adg-wrap .cbi-value-field .cbi-checkbox input[name="cbid.AdGuardHome.AdGuardHome.enabled"]:checked {
+.adg-wrap .cbi-value-field .cbi-checkbox input[data-widget-id="widget.cbid.AdGuardHome.AdGuardHome.enabled"]:checked {
 	background-color: rgba(74,160,101,.72) !important;
 	background-image: radial-gradient(circle at 35px 50%, #fff 0 10px, rgba(255,255,255,0) 10.5px) !important;
+}
+
+/* Redirect mode cards (shared by the JS base view). */
+
+.adg-redir-meta {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 8px;
+	margin-bottom: 10px;
+}
+.adg-redir-pill {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	padding: 2px 9px;
+	border-radius: 999px;
+	border: 1px solid var(--adg-card-border, rgba(128,128,128,.2));
+	background: var(--adg-card-bg, rgba(128,128,128,.06));
+	font-size: 12px;
+	line-height: 1.7;
+	color: var(--adg-label-muted, #666);
+}
+.adg-redir-pill.is-ok {
+	color: #2d7d46;
+	border-color: rgba(45,125,70,.38);
+	background: rgba(45,125,70,.10);
+}
+.adg-redir-pill.is-warn {
+	color: #a06a12;
+	border-color: rgba(224,160,47,.42);
+	background: rgba(224,160,47,.12);
+}
+.adg-redir-pill.is-bad {
+	color: #b03030;
+	border-color: rgba(176,48,48,.38);
+	background: rgba(176,48,48,.10);
+}
+.adg-redir-list {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	max-width: 100%;
+}
+.adg-redir-option {
+	display: flex;
+	align-items: flex-start;
+	gap: 10px;
+	padding: 10px 12px;
+	border: 1px solid var(--adg-card-border, rgba(128,128,128,.18));
+	border-radius: 10px;
+	background: var(--adg-card-bg, rgba(128,128,128,.04));
+	cursor: pointer;
+	transition: border-color .15s ease, box-shadow .15s ease, background .15s ease;
+}
+.adg-redir-option:hover {
+	border-color: rgba(var(--adg-primary-rgb, 0,122,255), .45);
+}
+.adg-redir-option.is-active {
+	border-color: rgba(var(--adg-primary-rgb, 0,122,255), .75);
+	background: rgba(var(--adg-primary-rgb, 0,122,255), .07);
+	box-shadow: 0 0 0 1px rgba(var(--adg-primary-rgb, 0,122,255), .18);
+}
+.adg-redir-option input[type="radio"] {
+	flex: 0 0 auto;
+	margin: 2px 0 0;
+}
+.adg-redir-text {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+}
+.adg-redir-title {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	font-size: 13.5px;
+	font-weight: 600;
+}
+.adg-redir-desc {
+	font-size: 12px;
+	line-height: 1.5;
+	color: var(--adg-label-muted, #666);
+}
+.adg-redir-badge {
+	padding: 1px 6px;
+	border-radius: 999px;
+	font-size: 10px;
+	font-weight: 600;
+	color: rgba(var(--adg-primary-rgb, 0,122,255), .95);
+	background: rgba(var(--adg-primary-rgb, 0,122,255), .12);
+}
+.adg-redir-warn {
+	max-width: 100%;
+	margin-top: 9px;
+	padding: 6px 10px;
+	border-radius: 8px;
+	border: 1px solid rgba(224,160,47,.42);
+	background: rgba(224,160,47,.12);
+	color: #8a5a00;
+	font-size: 12px;
+	line-height: 1.5;
+}
+.adg-wrap.adg-dark .adg-redir-warn {
+	color: #e6b45c;
+}
+.adg-redir-msg {
+	font-size: 12px;
+	color: var(--adg-label-muted, #666);
+}
+
+
+.adg-wrap .adg-page-title {
+	margin: 2px 0 4px;
+	font-size: 26px;
+	font-weight: 600;
+	line-height: 1.3;
 }

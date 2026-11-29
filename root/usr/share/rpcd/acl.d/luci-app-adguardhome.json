@@ -1,10 +1,45 @@
 {
 	"luci-app-adguardhome": {
-		"description": "Grant UCI access for luci-app-adguardhome",
+		"description": "Grant UCI and file access for luci-app-adguardhome",
 		"read": {
-			"uci": [ "AdGuardHome" ]
+			"file": {
+				"/etc/AdGuardHome.yaml": [ "read" ],
+				"/etc/AdGuardHome-dnsmasq-upstream": [ "read" ],
+				"/tmp/AdGuardHome.log": [ "read" ],
+				"/var/run/AdGredir": [ "read" ],
+				"/var/run/AdGstarttoken": [ "read" ],
+				"/var/run/AdGserverdis": [ "read" ],
+				"/var/run/lucilogpos": [ "read" ],
+				"/proc/meminfo": [ "read" ],
+				"/etc/init.d/AdGuardHome": [ "read", "exec" ],
+				"/usr/share/AdGuardHome/update_core.sh": [ "read", "exec" ],
+				"/usr/share/AdGuardHome/addhost.sh": [ "read", "exec" ],
+				"/usr/share/AdGuardHome/waitnet.sh": [ "read", "exec" ]
+			},
+			"ubus": {
+				"service": [ "list" ],
+				"uci": [ "get", "changes" ],
+				"file": [ "list", "stat", "read", "exec" ],
+				"luci": [ "exec", "getFeatures" ]
+			},
+			"uci": [ "AdGuardHome", "network", "dhcp", "firewall" ]
 		},
 		"write": {
+			"file": {
+				"/etc/AdGuardHome.yaml": [ "write" ],
+				"/tmp/AdGuardHome.log": [ "write" ],
+				"/var/run/AdGredir": [ "write" ],
+				"/var/run/lucilogpos": [ "write" ],
+				"/var/run/AdGstarttoken": [ "write" ],
+				"/var/run/AdGserverdis": [ "write" ],
+				"/usr/share/AdGuardHome/update_core.sh": [ "exec" ],
+				"/etc/init.d/AdGuardHome": [ "exec" ]
+			},
+			"ubus": {
+				"file": [ "write", "exec", "remove" ],
+				"luci": [ "exec" ],
+				"uci": [ "set", "commit", "apply", "add", "delete", "order", "rename" ]
+			},
 			"uci": [ "AdGuardHome" ]
 		}
 	}
