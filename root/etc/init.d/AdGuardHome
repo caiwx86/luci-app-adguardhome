@@ -13,18 +13,40 @@ CRON_FILE=/etc/crontabs/root
 [ -n "$ADG_RUN_DIR" ] || ADG_RUN_DIR=/var/run
 [ -n "$ADG_LOCK_DIR" ] || ADG_LOCK_DIR=/var/lock
 [ -n "$ADG_KEEP_D" ] || ADG_KEEP_D=/lib/upgrade/keep.d
+[ -n "$ADG_DNSMASQ_STATE" ] || ADG_DNSMASQ_STATE=/etc/AdGuardHome-dnsmasq-upstream
+
+dnsmasq_restart()
+{
+	/etc/init.d/dnsmasq restart 9>&- >/dev/null 2>&1
+}
 
 set_forward_dnsmasq()
 {
 	local PORT="$1"
 	local addr="127.0.0.1#$PORT"
-	local OLD_SERVER server found=0
+	local OLD_SERVER server found=0 option value
 
 	OLD_SERVER="$(uci -q get dhcp.@dnsmasq[0].server)"
 	for server in $OLD_SERVER; do
 		[ "$server" = "$addr" ] && found=1
 	done
 	[ "$found" = "1" ] && return 0
+
+	# Save resolver settings once so leaving dnsmasq-upstream restores the
+	# exact pre-existing state, including custom resolvfile/noresolv values.
+	if [ ! -d "$ADG_DNSMASQ_STATE" ]; then
+		mkdir -p "$ADG_DNSMASQ_STATE" || return 1
+		chmod 700 "$ADG_DNSMASQ_STATE"
+		for option in resolvfile noresolv; do
+			if value="$(uci -q get "dhcp.@dnsmasq[0].$option" 2>/dev/null)"; then
+				printf '%s' "$value" > "$ADG_DNSMASQ_STATE/$option"
+				echo 1 > "$ADG_DNSMASQ_STATE/$option.set"
+			else
+				: > "$ADG_DNSMASQ_STATE/$option"
+				echo 0 > "$ADG_DNSMASQ_STATE/$option.set"
+			fi
+		done
+	fi
 
 	# Rebuild the upstream list, keeping the servers the user configured.
 	uci -q delete dhcp.@dnsmasq[0].server
@@ -36,29 +58,42 @@ set_forward_dnsmasq()
 	uci -q delete dhcp.@dnsmasq[0].resolvfile
 	uci -q set dhcp.@dnsmasq[0].noresolv=1
 	uci -q commit dhcp
-	/etc/init.d/dnsmasq restart 9>&- >/dev/null 2>&1
+	dnsmasq_restart
 }
 
 stop_forward_dnsmasq()
 {
 	local OLD_PORT="$1"
 	local addr="127.0.0.1#$OLD_PORT"
-	local OLD_SERVER server found=0
+	local OLD_SERVER server found=0 option value is_set
 
 	OLD_SERVER="$(uci -q get dhcp.@dnsmasq[0].server)"
 	for server in $OLD_SERVER; do
 		[ "$server" = "$addr" ] && found=1
 	done
-	[ "$found" = "0" ] && return 0
+	if [ "$found" = "1" ]; then
+		uci -q del_list dhcp.@dnsmasq[0].server="$addr"
+	fi
 
-	uci -q del_list dhcp.@dnsmasq[0].server="$addr"
-	local addrlist="$(uci -q get dhcp.@dnsmasq[0].server)"
-	if [ -z "$addrlist" ]; then
+	if [ -d "$ADG_DNSMASQ_STATE" ]; then
+		for option in resolvfile noresolv; do
+			is_set="$(cat "$ADG_DNSMASQ_STATE/$option.set" 2>/dev/null)"
+			if [ "$is_set" = "1" ]; then
+				value="$(cat "$ADG_DNSMASQ_STATE/$option" 2>/dev/null)"
+				uci -q set "dhcp.@dnsmasq[0].$option=$value"
+			else
+				uci -q delete "dhcp.@dnsmasq[0].$option"
+			fi
+		done
+		rm -rf "$ADG_DNSMASQ_STATE"
+	else
+		# Compatibility with systems that entered this mode before the state
+		# snapshot was introduced.
 		uci -q set dhcp.@dnsmasq[0].resolvfile=/tmp/resolv.conf.d/resolv.conf.auto
 		uci -q delete dhcp.@dnsmasq[0].noresolv
 	fi
 	uci -q commit dhcp
-	/etc/init.d/dnsmasq restart 9>&- >/dev/null 2>&1
+	dnsmasq_restart
 }
 
 # Redirect rules are installed either with nftables (fw4, the default on
