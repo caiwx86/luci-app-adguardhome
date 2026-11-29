@@ -1196,10 +1196,13 @@ start_service() {
 	fi
 
 	procd_set_param command $binpath $ADDITIONAL_ARGS
-	# Do not watch the YAML: AGH itself writes it when settings are changed
-	# in its web UI, and restarting the daemon on every write causes port
-	# races.  The LuCI YAML editor reloads explicitly in its on_commit.
-	procd_set_param file "/etc/hosts"
+	# Do not watch /etc/hosts here.  odhcpd/dnsmasq and addhost.sh rewrite
+	# it frequently; a procd file watch restarts the service, and
+	# start_service kills the old daemon before starting a new one.  That
+	# produced a restart loop with no listener and no procd instance.
+	# addhost.sh already reloads explicitly after changing /etc/hosts.
+	# The YAML is not watched either: AGH writes it from its web UI, and the
+	# LuCI YAML editor reloads explicitly in its on_commit.
 	procd_close_instance
 
 	if [ -f "$configpath" ]; then
