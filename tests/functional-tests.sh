@@ -12,6 +12,7 @@ trap 'rm -rf "$TMP"' EXIT INT TERM
 export ADG_RUN_DIR="$TMP/run"
 export ADG_LOCK_DIR="$TMP/lock"
 export ADG_KEEP_D="$TMP/keep"
+export ADG_DNSMASQ_STATE="$TMP/dnsmasq-upstream.state"
 mkdir -p "$ADG_RUN_DIR" "$ADG_LOCK_DIR" "$ADG_KEEP_D" "$TMP/work"
 
 UCI_LOG="$TMP/uci.log"

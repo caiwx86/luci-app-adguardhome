@@ -63,10 +63,6 @@ s = m:section(NamedSection, "AdGuardHome", "AdGuardHome", translate("基本设�
 o = s:option(Flag, "enabled", translate("Enable"))
 o.default = "0"
 o.optional = false
-o.template = "AdGuardHome/enable_switch"
-o.cfgvalue = function()
-	return service_running() and "1" or "0"
-end
 
 o = s:option(Value, "httpport", translate("Browser management port"))
 o.placeholder = "3000"
@@ -99,52 +95,12 @@ o:value("exchange", translate("使用 53 端口替代 dnsmasq"))
 o.default = "none"
 o.optional = true
 
-o = s:option(MultiValue, "wan_ifname", translate("WAN 侧排除接口"),
-	translate("从这些接口进入的 53 端口 DNS 请求不会重定向到 AdGuard Home，避免在 WAN 侧形成开放解析器。"))
+local wan_dev = uci:get("network", "wan", "device") or "wan"
+o = s:option(Flag, "wan_exclude", translate("排除 WAN 接口") .. " (" .. wan_dev .. ")",
+	translate("勾选后，从 WAN 接口进入的 53 端口 DNS 请求不会重定向到 AdGuard Home，避免在 WAN 侧形成开放解析器。"))
+o.default = "0"
+o.optional = true
 o.rmempty = true
-o.cast = "string"
-o.delimiter = " "
-o.widget = "select"
-o.size = 1
-
--- Populate from this router's actual physical network ports. A logical WAN
--- name is not necessarily the kernel port name, and virtual devices such as
--- br-lan/tun0 must not be presented as physical ports.
-local wan_candidates, wan_seen = {}, {}
-local function add_wan_candidate(name, label)
-	if name and name ~= "" and not wan_seen[name] then
-		wan_seen[name] = true
-		wan_candidates[#wan_candidates + 1] = { name = name, label = label or name }
-	end
-end
-
-for name in fs.dir("/sys/class/net") do
-	if name ~= "" and fs.access("/sys/class/net/" .. name .. "/device") then
-		add_wan_candidate(name, name)
-	end
-end
-
--- Fallback for devices which do not expose physical ports via sysfs.
-if #wan_candidates == 0 then
-	local net_ok, net = pcall(require, "luci.model.network")
-	if net_ok and net then
-		local init_ok, instance = pcall(net.init)
-		if init_ok and instance then
-			local devices_ok, devices = pcall(instance.get_devices, instance)
-			if devices_ok then
-				for _, device in ipairs(devices or {}) do
-					local name_ok, name = pcall(device.name, device)
-					if name_ok then add_wan_candidate(name, name) end
-				end
-			end
-		end
-	end
-end
-
-local saved_wan = uci:get_list("AdGuardHome", "AdGuardHome", "wan_ifname") or {}
-for _, name in ipairs(saved_wan) do add_wan_candidate(name, name .. " · " .. translate("当前配置")) end
-table.sort(wan_candidates, function(a, b) return a.name < b.name end)
-for _, item in ipairs(wan_candidates) do o:value(item.name, item.label) end
 
 -- ============================================================
 -- Section 2: Paths & Logs

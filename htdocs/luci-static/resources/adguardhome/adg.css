@@ -216,21 +216,82 @@
 	box-shadow: 0 3px 10px rgba(0, 0, 0, .10);
 }
 
-/* MultiValue checkbox groups — let items flow inline and wrap naturally */
+/* MultiValue checkbox groups — native boxes must stay visible.  Some
+ * Argon-derived themes collapse the real input to a 2x2 dot and expect an
+ * empty label to draw the track; that label is empty in CBI, so the option
+ * looks like plain text.  Restore the native control explicitly. */
 .adg-wrap .cbi-value-field .cbi-checkbox {
-	display: inline-flex;
-	align-items: center;
-	gap: 4px;
-	margin-right: 16px;
-	margin-bottom: 4px;
+	display: inline-flex !important;
+	align-items: center !important;
+	gap: 6px !important;
+	margin: 4px 16px 4px 0 !important;
 	font-size: 13px;
 	white-space: nowrap;
 }
-.adg-wrap .cbi-value-field .cbi-checkbox input[type="checkbox"] {
-	width: auto;
-	height: auto;
-	margin: 0;
-	flex-shrink: 0;
+.adg-wrap .cbi-value-field .cbi-checkbox > label {
+	display: none !important;
+}
+.adg-wrap .cbi-value-field .cbi-checkbox input[type="checkbox"],
+.adg-wrap .cbi-value-field input.cbi-input-checkbox {
+	-webkit-appearance: checkbox !important;
+	appearance: checkbox !important;
+	width: 16px !important;
+	height: 16px !important;
+	min-width: 16px !important;
+	min-height: 16px !important;
+	margin: 0 6px 0 0 !important;
+	padding: 0 !important;
+	opacity: 1 !important;
+	position: static !important;
+	clip: auto !important;
+	transform: none !important;
+	flex: 0 0 16px !important;
+}
+
+/* Enable is a native Flag (so it saves correctly); style only its exact
+ * input as a switch. Do not use a custom template for form fields here. */
+.adg-wrap .cbi-value-field .cbi-checkbox input[name="cbid.AdGuardHome.AdGuardHome.enabled"] {
+	-webkit-appearance: none !important;
+	appearance: none !important;
+	width: 48px !important;
+	min-width: 48px !important;
+	max-width: 48px !important;
+	flex: 0 0 48px !important;
+	height: 26px !important;
+	min-height: 26px !important;
+	margin: 0 !important;
+	padding: 0 !important;
+	border: 0 !important;
+	border-radius: 999px !important;
+	background: rgba(128,128,128,.24) !important;
+	background-image: none !important;
+	position: relative;
+	box-sizing: border-box;
+	cursor: pointer;
+	vertical-align: middle;
+	transition: background .18s ease;
+}
+.adg-wrap .cbi-value-field .cbi-checkbox input[name="cbid.AdGuardHome.AdGuardHome.enabled"]::after {
+	content: "";
+	position: absolute;
+	top: 3px;
+	left: 3px;
+	width: 20px;
+	height: 20px;
+	border-radius: 50%;
+	background: #fff;
+	box-shadow: 0 1px 4px rgba(0,0,0,.18);
+	transition: transform .18s ease;
+}
+.adg-wrap .cbi-value-field .cbi-checkbox input[name="cbid.AdGuardHome.AdGuardHome.enabled"]:checked {
+	background: rgba(74,160,101,.72) !important;
+}
+.adg-wrap .cbi-value-field .cbi-checkbox input[name="cbid.AdGuardHome.AdGuardHome.enabled"]:checked::after {
+	transform: translateX(22px);
+}
+.adg-wrap .cbi-value-field .cbi-checkbox input[name="cbid.AdGuardHome.AdGuardHome.enabled"]:focus-visible {
+	outline: 2px solid rgba(0,122,255,.45);
+	outline-offset: 2px;
 }
 
 /* DynamicList — compact row layout */
@@ -392,4 +453,20 @@
 		transition-duration: .01ms !important;
 		scroll-behavior: auto !important;
 	}
+}
+
+/* Native Flag input: suppress theme check glyph and draw a real knob. */
+.adg-wrap .cbi-value-field .cbi-checkbox input[name="cbid.AdGuardHome.AdGuardHome.enabled"]::before,
+.adg-wrap .cbi-value-field .cbi-checkbox input[name="cbid.AdGuardHome.AdGuardHome.enabled"]::after {
+	content: none !important;
+	display: none !important;
+	border: 0 !important;
+}
+.adg-wrap .cbi-value-field .cbi-checkbox input[name="cbid.AdGuardHome.AdGuardHome.enabled"] {
+	background-color: rgba(128,128,128,.24) !important;
+	background-image: radial-gradient(circle at 13px 50%, #fff 0 10px, rgba(255,255,255,0) 10.5px) !important;
+}
+.adg-wrap .cbi-value-field .cbi-checkbox input[name="cbid.AdGuardHome.AdGuardHome.enabled"]:checked {
+	background-color: rgba(74,160,101,.72) !important;
+	background-image: radial-gradient(circle at 35px 50%, #fff 0 10px, rgba(255,255,255,0) 10.5px) !important;
 }
