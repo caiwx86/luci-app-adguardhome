@@ -4,10 +4,17 @@
 	if (window.__adgHeadLoaded) return;
 	window.__adgHeadLoaded = true;
 
-	// Load our CSS (CBI strips <link> tags; inject via JS)
+	// Load our CSS (CBI strips <link> tags; inject via JS). The package
+	// release query busts browser/proxy caches after a firmware upgrade.
 	var link = document.createElement('link');
 	link.rel = 'stylesheet';
-	link.href = '<%=resource%>/adguardhome/adg.css';
+	link.href = '<%=resource%>/adguardhome/adg.css?v=23';
+	link.onerror = function () {
+		var fallback = document.createElement('link');
+		fallback.rel = 'stylesheet';
+		fallback.href = '/luci-static/resources/adguardhome/adg.css?v=23';
+		document.head.appendChild(fallback);
+	};
 	document.head.appendChild(link);
 
 	// Add .adg-wrap to the Argon main container (exists at page load)
