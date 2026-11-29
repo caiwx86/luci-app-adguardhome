@@ -949,3 +949,78 @@ body:has(.adg-manual) .cbi-page-actions { display: none !important; }
 
 /* Read-only diagnostics page: suppress inherited CBI action bar. */
 body:has(.adg-diag) .cbi-page-actions { display: none !important; }
+
+/* Dark mode polish: the JS theme sync adds .adg-dark. Keep status colors
+ * readable on Argon/bootstrap dark surfaces and remove washed-out light
+ * text inherited from the light-theme form widgets. */
+.adg-wrap.adg-dark {
+	--adg-card-bg: rgba(255,255,255,.055);
+	--adg-card-border: rgba(255,255,255,.15);
+	--adg-input-bg: rgba(255,255,255,.07);
+	--adg-input-border: rgba(255,255,255,.22);
+	--adg-label-muted: rgba(220,226,232,.78);
+	color: #e8eaed;
+}
+.adg-wrap.adg-dark .cbi-value-title,
+.adg-wrap.adg-dark .cbi-value-description,
+.adg-wrap.adg-dark .cbi-section-descr,
+.adg-wrap.adg-dark .cbi-map-descr,
+.adg-wrap.adg-dark .adg-ov-card .title,
+.adg-wrap.adg-dark .adg-ov-card .sub,
+.adg-wrap.adg-dark .adg-check-detail,
+.adg-wrap.adg-dark .adg-tools-check,
+.adg-wrap.adg-dark .adg-tools-check span {
+	color: rgba(220,226,232,.78) !important;
+	opacity: 1 !important;
+}
+.adg-wrap.adg-dark .adg-ov-card,
+.adg-wrap.adg-dark .adg-tools-section,
+.adg-wrap.adg-dark .adg-check {
+	background: var(--adg-card-bg) !important;
+	border-color: var(--adg-card-border) !important;
+}
+.adg-wrap.adg-dark .adg-tools-check {
+	background: rgba(255,255,255,.06) !important;
+	border-color: rgba(255,255,255,.16) !important;
+}
+.adg-wrap.adg-dark .adg-status-running,
+.adg-wrap.adg-dark .adg-redir-pill.is-ok,
+.adg-wrap.adg-dark .adg-badge.ok {
+	color: #8fdca6 !important;
+	border-color: rgba(143,220,166,.35) !important;
+	background: rgba(74,160,101,.18) !important;
+}
+.adg-wrap.adg-dark .adg-status-stopped,
+.adg-wrap.adg-dark .adg-redir-pill.is-bad,
+.adg-wrap.adg-dark .adg-badge.bad {
+	color: #ff9b9b !important;
+	border-color: rgba(255,155,155,.34) !important;
+	background: rgba(176,48,48,.20) !important;
+}
+.adg-wrap.adg-dark .adg-status-redirect-yes,
+.adg-wrap.adg-dark .adg-badge.warn {
+	color: #f0c36a !important;
+	border-color: rgba(240,195,106,.30) !important;
+	background: rgba(224,160,47,.16) !important;
+}
+.adg-wrap.adg-dark .adg-status-redirect-no,
+.adg-wrap.adg-dark .adg-redir-pill {
+	color: rgba(220,226,232,.72) !important;
+	border-color: rgba(255,255,255,.16) !important;
+	background: rgba(255,255,255,.055) !important;
+}
+.adg-wrap.adg-dark .adg-redir-warn,
+.adg-wrap.adg-dark .adg-empty-state.warn,
+.adg-wrap.adg-dark .adg-manual-warning {
+	color: #f0c36a !important;
+	border-color: rgba(240,195,106,.35) !important;
+	background: rgba(224,160,47,.13) !important;
+}
+.adg-wrap.adg-dark .adg-empty-state {
+	background: rgba(255,255,255,.045) !important;
+	border-color: rgba(255,255,255,.14) !important;
+}
+.adg-wrap.adg-dark .adg-diag-pre,
+.adg-wrap.adg-dark .adg-log-pane {
+	border-color: rgba(255,255,255,.13) !important;
+}

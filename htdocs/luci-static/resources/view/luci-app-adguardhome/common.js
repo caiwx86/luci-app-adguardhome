@@ -6,19 +6,57 @@
 
 var AGH_INIT = '/etc/init.d/AdGuardHome';
 
+function pageIsDark() {
+	var html = document.documentElement;
+	var body = document.body;
+	var classes = (html.className || '') + ' ' + (body ? body.className : '');
+	if (/(^|\s)dark(\s|$)/.test(classes))
+		return true;
+
+	// The theme used by this router exposes data-darkmode=true as a
+	// capability flag too; the computed page background is authoritative.
+	var bg = window.getComputedStyle(html).backgroundColor || '';
+	var m = bg.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+	if (m) {
+		var lum = (0.2126 * parseInt(m[1], 10) + 0.7152 * parseInt(m[2], 10) + 0.0722 * parseInt(m[3], 10)) / 255;
+		if (lum < 0.42) return true;
+		if (lum > 0.58) return false;
+	}
+
+	return html.getAttribute('data-darkmode') === 'true' &&
+		window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+}
+
+function syncTheme() {
+	var dark = pageIsDark();
+	document.querySelectorAll('.adg-wrap').forEach(function(node) {
+		node.classList.toggle('adg-dark', dark);
+	});
+}
+
 function addStyles() {
 	var id = 'adg-shared-css';
-	if (document.getElementById(id))
-		return;
-	var href = L.resource('adguardhome/adg.css');
-	if (href.indexOf('?') < 0)
-		href += '?v=24';
-	var link = E('link', {
-		'id': id,
-		'rel': 'stylesheet',
-		'href': href
-	});
-	document.head.appendChild(link);
+	var link = document.getElementById(id);
+	if (!link) {
+		var href = L.resource('adguardhome/adg.css');
+		if (href.indexOf('?') < 0)
+			href += '?v=26';
+		link = E('link', {
+			'id': id,
+			'rel': 'stylesheet',
+			'href': href
+		});
+		document.head.appendChild(link);
+	}
+
+	if (!window.__adgThemeObserver && window.MutationObserver && document.body) {
+		var obs = new MutationObserver(syncTheme);
+		obs.observe(document.documentElement, { attributes: true, attributeFilter: [ 'class', 'data-darkmode' ] });
+		obs.observe(document.body, { attributes: true, attributeFilter: [ 'class' ] });
+		obs.observe(document.body, { childList: true, subtree: true });
+		window.__adgThemeObserver = obs;
+	}
+	syncTheme();
 }
 
 function notify(text, type) {
