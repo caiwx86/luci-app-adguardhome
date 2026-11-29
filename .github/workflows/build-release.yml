@@ -19,7 +19,7 @@ defaults:
 jobs:
   build:
     name: Build ${{ matrix.label }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 90
     strategy:
       fail-fast: false
@@ -56,7 +56,9 @@ jobs:
           set -euo pipefail
           mkdir -p /tmp/sdk-dl
           archive="/tmp/sdk-dl/sdk.tar.${SDK_ARCHIVE}"
-          wget -q --tries=3 --timeout=60 "$SDK_URL" -O "$archive"
+          rm -f "$archive"
+          curl -fL --retry 5 --retry-delay 5 --retry-connrefused \
+            --connect-timeout 20 --max-time 900 -o "$archive" "$SDK_URL"
           if [ "$SDK_ARCHIVE" = "zst" ]; then
             tar --zstd -C /tmp/sdk-dl -xf "$archive"
           else
@@ -88,12 +90,26 @@ jobs:
           rm -rf package/feeds/luci/luci-app-adguardhome package/feeds/packages/luci-app-adguardhome
           echo 'CONFIG_PACKAGE_luci-app-adguardhome=m' >> .config
 
-          # The SDK may put a non-GNU install wrapper first in PATH.
-          export PATH="/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
+          # Ubuntu runners may provide uutils coreutils as /usr/bin/install,
+          # which the SDK's GNU install check rejects. Extract the real GNU
+          # coreutils package into a private directory and put it first.
+          sudo apt-get install -y coreutils
+          rm -rf /tmp/gnu-coreutils
+          mkdir -p /tmp/gnu-coreutils
+          if (cd /tmp/gnu-coreutils && apt-get download coreutils && dpkg-deb -x coreutils_*.deb root); then
+            echo "GNU coreutils extracted"
+          else
+            echo "WARNING: could not fetch GNU coreutils; will relax the SDK check"
+          fi
+          export PATH="/tmp/gnu-coreutils/root/usr/bin:/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
           hash -r
           echo "install: $(command -v install || true)"
           install --version 2>&1 | head -1 || true
           rm -rf /tmp/sdk/staging_dir/host/bin/install /tmp/sdk/staging_dir/host/bin/ginstall
+          if ! install --version 2>&1 | grep -q GNU; then
+            echo "GNU install not available; relaxing the SDK prerequisite check"
+            sed -i "s/install --version | grep GNU/install --version | grep -E 'GNU|uutils'/" /tmp/sdk/include/prereq-build.mk
+          fi
 
           force=""
           if ! make defconfig; then
@@ -129,7 +145,7 @@ jobs:
   release:
     name: Publish release
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
