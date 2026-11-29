@@ -1024,3 +1024,51 @@ body:has(.adg-diag) .cbi-page-actions { display: none !important; }
 .adg-wrap.adg-dark .adg-log-pane {
 	border-color: rgba(255,255,255,.13) !important;
 }
+
+/* Collapsible base-settings sections (paths/advanced start closed). */
+.adg-wrap .adg-collapsible > .cbi-section-title {
+	cursor: pointer;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	user-select: none;
+}
+.adg-wrap .adg-collapsible > .cbi-section-title::after {
+	content: "\25BE";
+	font-size: 12px;
+	opacity: .7;
+	transition: transform .15s ease;
+}
+.adg-wrap .adg-collapsible.is-collapsed > .cbi-section-title::after {
+	content: "\25B8";
+}
+.adg-wrap .adg-collapsible.is-collapsed > .adg-collapse-body {
+	display: none;
+}
+.adg-wrap .adg-collapsible > .cbi-section-title:hover {
+	background: rgba(var(--adg-primary-rgb), .06);
+}
+
+/* The LuCI JS form renders section headings as a plain h3. */
+.adg-wrap .adg-collapsible > h3 {
+	cursor: pointer;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	user-select: none;
+	border-radius: 6px;
+}
+.adg-wrap .adg-collapsible > h3::after {
+	content: "\25BE";
+	font-size: 12px;
+	opacity: .7;
+}
+.adg-wrap .adg-collapsible.is-collapsed > h3::after {
+	content: "\25B8";
+}
+.adg-wrap .adg-collapsible.is-collapsed > .adg-collapse-body {
+	display: none;
+}
+.adg-wrap .adg-collapsible > h3:hover {
+	background: rgba(var(--adg-primary-rgb), .06);
+}

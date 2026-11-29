@@ -75,6 +75,43 @@ function enhanceRedirect(root, data) {
 	field.appendChild(list);
 }
 
+function collapseSection(root, title) {
+	var sections = root.querySelectorAll('.cbi-section');
+	for (var i = 0; i < sections.length; i++) {
+		var section = sections[i];
+		var heading = section.querySelector('.cbi-section-title') || section.querySelector('h3');
+		if (!heading || heading.textContent.trim() !== title)
+			continue;
+
+		var body = E('div', { 'class': 'adg-collapse-body' });
+		while (section.lastElementChild && section.lastElementChild !== heading)
+			body.insertBefore(section.lastElementChild, body.firstChild);
+		section.appendChild(body);
+		section.classList.add('adg-collapsible', 'is-collapsed');
+		heading.setAttribute('role', 'button');
+		heading.setAttribute('tabindex', '0');
+		heading.setAttribute('aria-expanded', 'false');
+
+		function toggle() {
+			var collapsed = section.classList.toggle('is-collapsed');
+			heading.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+		}
+		heading.addEventListener('click', toggle);
+		heading.addEventListener('keydown', function(ev) {
+			if (ev.key === 'Enter' || ev.key === ' ') {
+				ev.preventDefault();
+				toggle();
+			}
+		});
+		return;
+	}
+}
+
+function collapseSettings(root) {
+	collapseSection(root, _('路径与日志'));
+	collapseSection(root, _('高级设置'));
+}
+
 return view.extend({
 	load: function() {
 		return uci.load('AdGuardHome').then(function() {
@@ -225,10 +262,12 @@ return view.extend({
 		if (node && typeof node.then === 'function') {
 			return node.then(function(n) {
 				enhanceRedirect(n, data);
+				collapseSettings(n);
 				return E('div', { 'class': 'adg-wrap' }, [ n ]);
 			});
 		}
 		enhanceRedirect(node, data);
+		collapseSettings(node);
 		return E('div', { 'class': 'adg-wrap' }, [ node ]);
 	}
 });
