@@ -57,8 +57,18 @@ jobs:
           mkdir -p /tmp/sdk-dl
           archive="/tmp/sdk-dl/sdk.tar.${SDK_ARCHIVE}"
           rm -f "$archive"
-          curl -fL --retry 5 --retry-delay 5 --retry-connrefused \
-            --connect-timeout 20 --max-time 900 -o "$archive" "$SDK_URL"
+          ok=0
+          for i in 1 2 3 4 5; do
+            if curl -fL --retry 3 --retry-delay 5 --retry-all-errors \
+                 --connect-timeout 20 --max-time 900 -o "$archive" "$SDK_URL"; then
+              ok=1
+              break
+            fi
+            rm -f "$archive"
+            sleep 15
+          done
+          test "$ok" = "1"
+          test -s "$archive"
           if [ "$SDK_ARCHIVE" = "zst" ]; then
             tar --zstd -C /tmp/sdk-dl -xf "$archive"
           else
@@ -123,6 +133,17 @@ jobs:
         run: |
           set -euo pipefail
           cd /tmp/sdk
+          for dep in \
+            package/libs/libnl-tiny \
+            package/lang/lua \
+            package/feeds/packages/lua \
+            package/libs/ucode \
+            package/feeds/packages/ucode; do
+            if [ -f "$dep/Makefile" ]; then
+              echo "Building dependency: $dep"
+              make "$dep/compile" V=s -j"$(nproc)"
+            fi
+          done
           make package/luci-app-adguardhome/compile $ADG_FORCE V=s -j"$(nproc)"
           mkdir -p "$GITHUB_WORKSPACE/dist"
           mapfile -t pkgs < <(find bin -type f \( -name 'luci-app-adguardhome*.ipk' -o -name 'luci-app-adguardhome*.apk' \))
