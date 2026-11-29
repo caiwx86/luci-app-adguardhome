@@ -273,6 +273,20 @@ service_triggers() {
 	procd_add_reload_trigger "$CONFIGURATION"
 }
 
+agh_pids()
+{
+	local pid exe
+	[ -n "$binpath" ] || return 0
+	# rc.common may run with the same process name as this service script.
+	# Filter pgrep results by the executable so the init shell is never signaled.
+	for pid in $(pgrep "${binpath##*/}" 2>/dev/null); do
+		exe="$(readlink "/proc/$pid/exe" 2>/dev/null)"
+		case "$exe" in
+		"$binpath"|"$binpath (deleted)") echo "$pid" ;;
+		esac
+	done
+}
+
 isrunning(){
 	config_load "${CONFIGURATION}"
 	_isrunning
@@ -291,7 +305,7 @@ _isrunning(){
 	config_get binpath $CONFIGURATION binpath "/usr/bin/AdGuardHome"
 	[ ! -f "$binpath" ] && return 2
 	# 用进程名匹配，避免 pgrep -f 自匹配
-	pgrep "${binpath##*/}" >/dev/null 2>&1 && return 0
+	[ -n "$(agh_pids)" ] && return 0
 	return 1
 }
 
@@ -353,7 +367,7 @@ repair_service()
 	local unmanaged=""
 	if managed="$(managed_pids)"; then
 		managed=" $managed "
-		for pid in $(pgrep "$binname" 2>/dev/null); do
+		for pid in $(agh_pids 2>/dev/null); do
 			case "$managed" in
 			*" $pid "*) ;;
 			*) unmanaged="$unmanaged $pid" ;;
@@ -629,7 +643,7 @@ stop_agh_processes()
 	[ -n "$binpath" ] || return 1
 	binname="$(basename "$binpath")"
 	[ -n "$binname" ] || return 1
-	pids="$(pgrep "$binname" 2>/dev/null)"
+	pids="$(agh_pids 2>/dev/null)"
 	[ -z "$pids" ] && return 0
 
 	for pid in $pids; do
@@ -637,16 +651,16 @@ stop_agh_processes()
 		kill -TERM "$pid" 2>/dev/null
 	done
 	while [ "$i" -lt 10 ]; do
-		[ -n "$(pgrep "$binname" 2>/dev/null)" ] || return 0
+		[ -n "$(agh_pids 2>/dev/null)" ] || return 0
 		sleep 1
 		i=$((i + 1))
 	done
-	for pid in $(pgrep "$binname" 2>/dev/null); do
+	for pid in $(agh_pids 2>/dev/null); do
 		logger -t AdGuardHome "force-killing stuck AdGuardHome process $pid"
 		kill -KILL "$pid" 2>/dev/null
 	done
 	sleep 1
-	[ -z "$(pgrep "$binname" 2>/dev/null)" ]
+	[ -z "$(agh_pids 2>/dev/null)" ]
 }
 
 ensure_dnsmasq_port()
@@ -1287,7 +1301,7 @@ stop_service()
 	local binname oldpids
 	config_get binpath $CONFIGURATION binpath "/usr/bin/AdGuardHome"
 	binname="${binpath##*/}"
-	oldpids="$(pgrep "$binname" 2>/dev/null)"
+	oldpids="$(agh_pids 2>/dev/null)"
 	if [ -n "$binname" ] && [ -n "$oldpids" ]; then
 		(
 			sleep 8
