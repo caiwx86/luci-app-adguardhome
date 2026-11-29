@@ -135,13 +135,15 @@ jobs:
           cd /tmp/sdk
           for dep in \
             package/libs/libnl-tiny \
-            package/lang/lua \
+            package/utils/lua \
+            package/utils/ucode \
             package/feeds/packages/lua \
-            package/libs/ucode \
             package/feeds/packages/ucode; do
             if [ -f "$dep/Makefile" ]; then
               echo "Building dependency: $dep"
               make "$dep/compile" V=s -j"$(nproc)"
+            else
+              echo "Dependency source not found: $dep"
             fi
           done
           make package/luci-app-adguardhome/compile $ADG_FORCE V=s -j"$(nproc)"
