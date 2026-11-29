@@ -1131,6 +1131,20 @@ start_service() {
 	config_get binpath $CONFIGURATION binpath "/usr/bin/AdGuardHome"
 	mkdir -p "${binpath%/*}"
 
+	# Keep the version shown in LuCI in sync with the actual core binary, so a
+	# sysupgrade that replaces the core does not leave the UI on the version of
+	# the previous binary.
+	if [ -x "$binpath" ]; then
+		local core_ver
+		core_ver="$("$binpath" --version 2>/dev/null | grep -oE 'v[0-9.]+(-[A-Za-z0-9.]+)?' | head -n1)"
+		if [ -n "$core_ver" ] && [ "$core_ver" != "$(uci -q get AdGuardHome.AdGuardHome.version)" ]; then
+			uci -q set AdGuardHome.AdGuardHome.version="$core_ver"
+			uci -q set AdGuardHome.AdGuardHome.binmtime="$(stat -c %Y "$binpath" 2>/dev/null)"
+			uci -q commit AdGuardHome
+			logger -t AdGuardHome -p daemon.notice "core version updated to $core_ver"
+		fi
+	fi
+
 	ADDITIONAL_ARGS="-c $configpath -w $workdir"
 	config_get httpport $CONFIGURATION httpport 3000
 	ADDITIONAL_ARGS="$ADDITIONAL_ARGS -p $httpport"
