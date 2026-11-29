@@ -40,7 +40,7 @@ function addStyles() {
 	if (!link) {
 		var href = L.resource('adguardhome/adg.css');
 		if (href.indexOf('?') < 0)
-			href += '?v=26';
+			href += '?v=28';
 		link = E('link', {
 			'id': id,
 			'rel': 'stylesheet',
