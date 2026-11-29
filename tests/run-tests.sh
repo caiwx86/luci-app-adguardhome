@@ -447,14 +447,107 @@ EOF
     return "$TEST_FAIL"
 }
 
+test_lease_sync() {
+    TEST_FAIL=0
+    local BIN="$TMP/leasebin"
+    local SCRIPT="$ROOT/root/usr/share/AdGuardHome/agh_leases.sh"
+    local LEASES="$TMP/dhcp.leases"
+    mkdir -p "$BIN"
+    cat > "$BIN/jq" <<'EOF'
+#!/bin/sh
+case "$*" in
+*"-e"*) exit 0 ;;
+esac
+cat "$ADG_TEST_TSV"
+EOF
+    cat > "$BIN/date" <<'EOF'
+#!/bin/sh
+echo 2000000
+EOF
+    chmod +x "$BIN/jq" "$BIN/date"
+    printf '2026-11-26T13:38:33.613Z\tAA:BB:CC:DD:EE:01\t192.168.1.10\tphone\n2026-11-26T13:38:33Z\tAA:BB:CC:DD:EE:02\t192.168.1.11\t\n' > "$TMP/leases.tsv"
+    : > "$TMP/leases.json"
+
+    export PATH="$BIN:$PATH"
+    export ADG_MODE=exchange
+    export ADG_DHCP_ENABLED=1
+    export ADG_CONFIGPATH="$TMP/agh.yaml"
+    export ADG_WORKDIR="$TMP/work"
+    export ADG_LEASES_JSON="$TMP/leases.json"
+    export ADG_DHCP_LEASES="$LEASES"
+    export ADG_NOW=1000000
+    export ADG_TEST_TSV="$TMP/leases.tsv"
+
+    sh "$SCRIPT" once
+    eq "$?" "0" "lease sync rc"
+    grep -q '^2000000 AA:BB:CC:DD:EE:01 192.168.1.10 phone \*$' "$LEASES"
+    eq "$?" "0" "lease sync first lease"
+    grep -q '^2000000 AA:BB:CC:DD:EE:02 192.168.1.11 \* \*$' "$LEASES"
+    eq "$?" "0" "lease sync empty hostname"
+
+    echo KEEP > "$LEASES"
+    export ADG_DHCP_ENABLED=0
+    sh "$SCRIPT" once
+    eq "$(cat "$LEASES")" "KEEP" "disabled AGH DHCP does not wipe leases"
+
+    echo KEEP > "$LEASES"
+    export ADG_DHCP_ENABLED=1
+    export ADG_MODE=redirect
+    sh "$SCRIPT" once
+    eq "$(cat "$LEASES")" "KEEP" "non-exchange mode does not sync leases"
+    return "$TEST_FAIL"
+}
+
+test_start_lease_sync() {
+    TEST_FAIL=0
+    local BIN="$TMP/leasebin"
+    local SCRIPT="$ROOT/root/usr/share/AdGuardHome/agh_leases.sh"
+    export PATH="$BIN:$PATH"
+    export ADG_LEASE_SCRIPT="$SCRIPT"
+    procd_open_instance() { echo OPEN; }
+    procd_set_param() { echo "PARAM $*"; }
+    procd_close_instance() { echo CLOSE; }
+    local out
+    out="$(start_lease_sync)"
+    case "$out" in
+    *OPEN*"watch"*CLOSE*) ;;
+    *) TEST_FAIL=1; echo "  FAIL: start_lease_sync output: $out" ;;
+    esac
+    return "$TEST_FAIL"
+}
+
+test_lease_jq_filter() {
+    TEST_FAIL=0
+    command -v jq >/dev/null 2>&1 || return 0
+    local BIN="$TMP/leasejq"
+    local SCRIPT="$ROOT/root/usr/share/AdGuardHome/agh_leases.sh"
+    local LEASES="$TMP/dhcp-jq.leases"
+    mkdir -p "$BIN"
+    cat > "$BIN/date" <<'EOF'
+#!/bin/sh
+echo 2000000
+EOF
+    chmod +x "$BIN/date"
+    cat > "$TMP/leases-jq.json" <<'EOF'
+{"leases":[{"expires":"2026-11-26T13:38:33.613Z","mac":"AA:BB:CC:DD:EE:01","ip":"192.168.1.10","hostname":"phone"},{"expires":"2026-11-26T13:38:33Z","mac":"AA:BB:CC:DD:EE:02","ip":"192.168.1.11","hostname":""}]}
+EOF
+    PATH="$BIN:$PATH" ADG_MODE=exchange ADG_DHCP_ENABLED=1 ADG_CONFIGPATH="$TMP/agh.yaml" ADG_WORKDIR="$TMP/work" ADG_LEASES_JSON="$TMP/leases-jq.json" ADG_DHCP_LEASES="$LEASES" ADG_NOW=1000000 sh "$SCRIPT" once
+    eq "$?" "0" "real jq filter rc"
+    grep -q '^2000000 AA:BB:CC:DD:EE:01 192.168.1.10 phone \*$' "$LEASES"
+    eq "$?" "0" "real jq first lease"
+    grep -q '^2000000 AA:BB:CC:DD:EE:02 192.168.1.11 \* \*$' "$LEASES"
+    eq "$?" "0" "real jq empty hostname"
+    return "$TEST_FAIL"
+}
+
 test_defaults() {
     TEST_FAIL=0
     grep -q '^  port: 1953$' "$ROOT/root/etc/AdGuardHome.yaml"
     eq "$?" "0" "main config port 1953"
     grep -q '^  port: 1953$' "$ROOT/root/usr/share/AdGuardHome/AdGuardHome_template.yaml"
     eq "$?" "0" "template config port 1953"
-    grep -q '^PKG_RELEASE:=17$' "$ROOT/Makefile"
-    eq "$?" "0" "package release 17"
+    grep -q '^PKG_RELEASE:=18$' "$ROOT/Makefile"
+    eq "$?" "0" "package release 18"
     return "$TEST_FAIL"
 }
 
@@ -482,6 +575,9 @@ run_test test_redirect_state "redirect state machine"
 run_test test_free_port_force "force port release"
 run_test test_restore_normal "normal port restore"
 run_test test_config_editor_missing "missing YAML key"
+run_test test_lease_sync "AGH DHCP lease sync"
+run_test test_start_lease_sync "lease sync procd instance"
+run_test test_lease_jq_filter "lease sync with real jq"
 run_test test_defaults "fixed default ports"
 run_test test_syntax "script syntax"
 

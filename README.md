@@ -51,6 +51,7 @@
 - **固定端口方案**：交换模式 dnsmasq=253、AdGuardHome=53；劫持/上游/关闭模式 dnsmasq=53、AdGuardHome=1953
 - **端口接管**：启用和切换模式时自动停止旧 AdGuardHome、迁移 dnsmasq、强制释放 53/253/1953 占用并重试，失败自动恢复 dnsmasq 53 保证网络可用
 - **日志增强**：运行日志之外可查看 procd/AGH stderr 系统日志
+- **DHCP 租约同步**：exchange 模式下且 AGH DHCP 已启用时，自动把 `leases.json` 导入 `/tmp/dhcp.leases`，每 30 秒同步并跳过过期租约
 - **English UI**：新增 `po/en` 英文翻译源（编译时由 luci.mk 生成 lmo）
 - **工具与任务**：改密、sysupgrade 保留文件、关机备份、Crontab 计划任务
 - **日志查看**：实时轮询、反向/本地时区切换、下载、清空
