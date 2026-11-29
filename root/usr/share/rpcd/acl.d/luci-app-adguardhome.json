@@ -98,6 +98,10 @@
         ],
         "/tmp/adg_diag_check.log": [
           "read"
+        ],
+        "/var/run/AdGuardHome-redirect.state": [
+          "read",
+          "stat"
         ]
       },
       "ubus": {

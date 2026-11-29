@@ -65,14 +65,14 @@ return view.extend({
 				common.serviceStatus(),
 				common.firewallBackend(),
 				common.readDnsPort(configpath),
-				fs.read('/var/run/AdGredir').catch(function() { return ''; }),
+				common.readRedirectState(),
 				fs.stat(configpath).then(function() { return true; }).catch(function() { return false; }),
 				fs.stat(binpath).then(function() { return true; }).catch(function() { return false; }),
 				common.run('/bin/sh', [ '-c', script ])
 			]).then(function(r) {
 				var out = r[6].stdout || '';
 				return {
-					running: r[0], backend: r[1], dnsPort: r[2], applied: (r[3] || '').trim() === '1',
+					running: r[0], backend: r[1], dnsPort: r[2], applied: !!(r[3] && r[3].applied),
 					hasConfig: r[4], hasBin: r[5], out: out,
 					configpath: configpath, binpath: binpath, workdir: workdir, logfile: logfile,
 					mode: mode, enabled: enabled, httpPort: httpPort,

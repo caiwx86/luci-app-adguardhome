@@ -119,6 +119,22 @@ function firewallBackend() {
 	});
 }
 
+function readRedirectState() {
+	// /var/run is readable for root, but fs.read can be denied by the
+	// session ACL on some LuCI builds. The shell command is fixed text and
+	// reads the same two state files.
+	return run('/bin/sh', [ '-c', 'cat /var/run/AdGuardHome-redirect.state 2>/dev/null; echo; cat /var/run/AdGredir 2>/dev/null' ]).then(function(r) {
+		var lines = ((r && r.stdout) || '').split(String.fromCharCode(10));
+		var state = (lines[0] || '').trim();
+		var old = (lines[1] || '').trim();
+		var parts = state.split('|');
+		if (parts.length > 2 && parts[2] === '1') {
+			return { mode: parts[0] || '', port: parts[1] || '', applied: true };
+		}
+		return { mode: parts[0] || '', port: parts[1] || '', applied: old === '1' };
+	});
+}
+
 function wanDevice() {
 	return uci.get('network', 'wan', 'device') || uci.get('network', 'wan', 'ifname') || 'wan';
 }
@@ -137,6 +153,7 @@ return baseclass.extend({
 	serviceStatus: serviceStatus,
 	readDnsPort: readDnsPort,
 	firewallBackend: firewallBackend,
+	readRedirectState: readRedirectState,
 	wanDevice: wanDevice,
 	addWrap: addWrap
 });

@@ -85,7 +85,7 @@ return view.extend({
 				common.serviceStatus(),
 				common.firewallBackend(),
 				common.readDnsPort(configpath),
-				fs.read('/var/run/AdGredir').catch(function() { return ''; }),
+				common.readRedirectState(),
 				fs.read('/proc/meminfo').catch(function() { return ''; })
 			]).then(function(r) {
 				var total = 0;
@@ -95,7 +95,7 @@ return view.extend({
 					running: r[0],
 					backend: r[1],
 					port: r[2],
-					applied: (r[3] || '').trim() === '1',
+					applied: !!(r[3] && r[3].applied),
 					memSuggest: total || 128,
 					wanDev: common.wanDevice(),
 					configpath: configpath

@@ -5,6 +5,13 @@
 'require ui';
 'require view.luci-app-adguardhome.common as common';
 
+var REDIRECT_LABELS = {
+	'none': _('未接管 DNS'),
+	'dnsmasq-upstream': _('dnsmasq 上游'),
+	'redirect': _('53 端口劫持'),
+	'exchange': _('替代 dnsmasq')
+};
+
 var UPPROTECT = [
 	[ '$binpath', _('核心执行文件 (覆盖固件自带核心)') ],
 	[ '$configpath', _('配置文件 (必选)') ],
@@ -86,12 +93,13 @@ return view.extend({
 		return uci.load('AdGuardHome').then(function() {
 			return Promise.all([
 				common.serviceStatus(),
-				fs.read('/var/run/AdGredir').catch(function() { return ''; }),
+				common.readRedirectState(),
 				fs.read('/usr/share/AdGuardHome/links.txt').catch(function() { return ''; })
 			]).then(function(r) {
 				return {
 					running: r[0],
-					redirect: (r[1] || '').trim() === '1',
+					redirectMode: uci.get('AdGuardHome', 'AdGuardHome', 'redirect') || 'none',
+					redirectApplied: !!(r[1] && r[1].applied),
 					links: r[2] || '',
 					upprotect: arr(uci.get('AdGuardHome', 'AdGuardHome', 'upprotect')),
 					backupfile: arr(uci.get('AdGuardHome', 'AdGuardHome', 'backupfile')),
@@ -107,9 +115,12 @@ return view.extend({
 		common.addStyles();
 		var root = E('div', { 'class': 'adg-wrap adg-tools' });
 
+		var redirectLabel = REDIRECT_LABELS[data.redirectMode] || data.redirectMode;
+		var redirectClass = data.redirectMode === 'none' ? 'adg-status-redirect-no' :
+			(data.redirectApplied ? 'adg-status-redirect-yes' : 'adg-status-redirect-no');
 		var status = E('div', { 'class': 'adg-status-bar' }, [
 			E('span', { 'class': 'adg-status-badge ' + (data.running ? 'adg-status-running' : 'adg-status-stopped') }, data.running ? _('RUNNING') : _('NOT RUNNING')),
-			E('span', { 'class': 'adg-status-badge ' + (data.redirect ? 'adg-status-redirect-yes' : 'adg-status-redirect-no') }, data.redirect ? _('Redirected') : _('Not redirect'))
+			E('span', { 'class': 'adg-status-badge ' + redirectClass }, redirectLabel + (data.redirectMode !== 'none' && !data.redirectApplied ? ' · ' + _('未生效') : ''))
 		]);
 
 		var hash = E('input', { 'type': 'text', 'class': 'cbi-input-text', 'value': data.hashpass, 'placeholder': _('留空表示不修改') });
