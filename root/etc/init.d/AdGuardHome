@@ -873,9 +873,9 @@ config_editor()
 	if [ "$ro" = "1" ]; then
 		awk -v section="$section" -v key="$key" '
 			BEGIN { in_sec=0 }
-			$0 ~ "^" section ":[[:space:]]*$" { in_sec=1; next }
+			$0 ~ "^" section "[[:space:]]*:[[:space:]]*(#.*)?$" { in_sec=1; next }
 			in_sec && $0 ~ "^[A-Za-z0-9_]+:" { in_sec=0 }
-			in_sec && $0 ~ "^[[:space:]]+" key ":" {
+			in_sec && $0 ~ "^[[:space:]]+" key "[[:space:]]*:" {
 				sub(/^[[:space:]]+[^:]+:[[:space:]]*/, "")
 				print
 				exit
@@ -889,10 +889,10 @@ config_editor()
 	tmp="$file.tmp.$$"
 	awk -v section="$section" -v key="$key" -v value="$value" '
 		BEGIN { in_sec=0; done=0 }
-		$0 ~ "^" section ":[[:space:]]*$" { in_sec=1; print; next }
+		$0 ~ "^" section "[[:space:]]*:[[:space:]]*(#.*)?$" { in_sec=1; print; next }
 		in_sec && $0 ~ "^[A-Za-z0-9_]+:" { in_sec=0 }
-		in_sec && !done && $0 ~ "^[[:space:]]+" key ":" {
-			match($0, "^[[:space:]]+" key ":")
+		in_sec && !done && $0 ~ "^[[:space:]]+" key "[[:space:]]*:" {
+			match($0, "^[[:space:]]+" key "[[:space:]]*:")
 			print substr($0, 1, RLENGTH) " " value
 			done=1
 			next
