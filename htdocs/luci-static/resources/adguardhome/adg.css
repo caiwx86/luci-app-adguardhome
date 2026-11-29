@@ -864,3 +864,88 @@ body.dark .adg-log-pane { border-color: rgba(255,255,255,.1); }
 body:has(.adg-log-pane) .cbi-page-actions {
 	display: none !important;
 }
+
+/* Tools page */
+.adg-tools-section {
+	background: var(--adg-card-bg, rgba(128,128,128,.03));
+	border: 1px solid var(--adg-card-border, rgba(128,128,128,.18));
+	border-radius: 12px;
+	padding: 2px 18px 12px;
+	margin: 14px 0;
+}
+.adg-tools-section > h3 {
+	font-size: 15px;
+	font-weight: 600;
+	margin: 14px 0 6px;
+}
+.adg-tools-row { align-items: flex-start; }
+.adg-tools-checks { display: flex; flex-wrap: wrap; gap: 4px 2px; }
+.adg-tools-check {
+	display: inline-flex; align-items: center; gap: 6px;
+	padding: 3px 9px; margin: 3px 8px 3px 0;
+	border: 1px solid rgba(128,128,128,.25); border-radius: 7px;
+	background: rgba(128,128,128,.04); font-size: 12.5px; line-height: 1.45;
+	cursor: pointer;
+}
+.adg-tools-check input[type="checkbox"] {
+	-webkit-appearance: checkbox !important; appearance: checkbox !important;
+	width: 16px !important; height: 16px !important; min-width: 16px;
+	margin: 0 !important; position: static !important;
+}
+.adg-tools-inline { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.adg-tools-inline .cbi-input-text { flex: 1 1 260px; min-width: 180px; }
+.adg-tools-actions { display: flex; justify-content: flex-end; gap: 8px; margin: 12px 0 18px; }
+.adg-tools textarea.cbi-input-textarea { max-width: 620px; width: 100%; font-family: monospace; }
+body:has(.adg-tools) .cbi-page-actions { display: none !important; }
+
+/* Status badges */
+.adg-status-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 4px 0; }
+.adg-status-badge {
+	display: inline-flex; align-items: center; gap: 5px;
+	padding: 3px 10px; border-radius: 12px; font-size: 13px; font-weight: 600; line-height: 1.5;
+}
+.adg-status-badge::before { content: ""; width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.adg-status-running { background: rgba(74,160,101,.15); color: #2d7d46; }
+.adg-status-running::before { background: #2d7d46; box-shadow: 0 0 0 2px rgba(74,160,101,.3); }
+.adg-status-stopped { background: rgba(220,80,80,.12); color: #b03030; }
+.adg-status-stopped::before { background: #b03030; box-shadow: 0 0 0 2px rgba(220,80,80,.25); }
+.adg-status-redirect-yes { background: rgba(64,128,196,.12); color: #2864a0; }
+.adg-status-redirect-yes::before { background: #2864a0; box-shadow: 0 0 0 2px rgba(64,128,196,.25); }
+.adg-status-redirect-no { background: rgba(160,160,160,.10); color: #888; }
+.adg-status-redirect-no::before { background: #888; }
+
+/* Manual YAML page */
+.adg-manual-toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.adg-manual .CodeMirror { border: 1px solid rgba(128,128,128,.25); border-radius: 8px; }
+.adg-manual-warning {
+	margin: 6px 0; padding: 8px 12px; border-radius: 8px;
+	border: 1px solid rgba(224,160,47,.42); background: rgba(224,160,47,.1);
+	color: #8a5a00; font-size: 12.5px;
+}
+.adg-manual-error {
+	margin: 8px 0; padding: 10px 12px; border-radius: 8px;
+	background: #2a1414; color: #ffb3b3; font-size: 11.5px;
+	white-space: pre-wrap; max-height: 220px; overflow: auto;
+}
+body:has(.adg-manual) .cbi-page-actions { display: none !important; }
+
+/* Diagnostics (shared by the JS diag view). */
+
+.adg-diag-toolbar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:12px; }
+.adg-diag-toolbar .adg-actmsg { font-size:12px; color:var(--adg-label-muted,#666); }
+.adg-diag-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:8px; margin-bottom:14px; }
+.adg-check { display:flex; align-items:flex-start; gap:8px; padding:8px 10px; border:1px solid var(--adg-card-border,rgba(128,128,128,.18)); border-radius:8px; background:var(--adg-card-bg,rgba(128,128,128,.04)); }
+.adg-badge { flex:0 0 auto; padding:1px 7px; border-radius:999px; font-size:11px; font-weight:600; }
+.adg-badge.ok { color:#2d7d46; background:rgba(45,125,70,.12); }
+.adg-badge.warn { color:#a06a12; background:rgba(224,160,47,.14); }
+.adg-badge.bad { color:#b03030; background:rgba(176,48,48,.12); }
+.adg-check-body { min-width:0; }
+.adg-check-name { font-weight:600; font-size:13px; }
+.adg-check-detail { font-size:12px; color:var(--adg-label-muted,#666); word-break:break-all; }
+.adg-diag-pre { max-height:16rem; overflow:auto; padding:8px 10px; border-radius:8px; background:#1a1d21; color:#cfd6df; font-size:11.5px; line-height:1.4; white-space:pre-wrap; word-break:break-all; }
+.adg-diag-section { margin:14px 0 6px; font-weight:600; font-size:13px; }
+.adg-diag-note { font-size:12px; color:var(--adg-label-muted,#666); margin-top:4px; }
+
+
+/* Read-only diagnostics page: suppress inherited CBI action bar. */
+body:has(.adg-diag) .cbi-page-actions { display: none !important; }

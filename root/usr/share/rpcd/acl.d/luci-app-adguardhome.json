@@ -48,7 +48,8 @@
         ],
         "/usr/bin/AdGuardHome": [
           "read",
-          "stat"
+          "stat",
+          "exec"
         ],
         "/sbin/uci": [
           "read",
@@ -73,6 +74,30 @@
         "/sbin/logread": [
           "read",
           "exec"
+        ],
+        "/usr/share/AdGuardHome/links.txt": [
+          "read"
+        ],
+        "/usr/share/AdGuardHome/AdGuardHome_template.yaml": [
+          "read"
+        ],
+        "/tmp/AdGuardHometmpconfig.yaml": [
+          "read",
+          "stat"
+        ],
+        "/tmp/AdGuardHometest.log": [
+          "read",
+          "stat"
+        ],
+        "/tmp/resolv.conf.d/resolv.conf.auto": [
+          "read"
+        ],
+        "/bin/sh": [
+          "read",
+          "exec"
+        ],
+        "/tmp/adg_diag_check.log": [
+          "read"
         ]
       },
       "ubus": {
@@ -139,6 +164,27 @@
           "write"
         ],
         "/var/run/lucilogreload": [
+          "write"
+        ],
+        "/usr/share/AdGuardHome/links.txt": [
+          "write"
+        ],
+        "/tmp/AdGuardHometmpconfig.yaml": [
+          "write",
+          "remove"
+        ],
+        "/tmp/AdGuardHometest.log": [
+          "write",
+          "remove"
+        ],
+        "/etc/AdGuardHome.yaml.bak": [
+          "write"
+        ],
+        "/bin/sh": [
+          "read",
+          "exec"
+        ],
+        "/tmp/adg_diag_check.log": [
           "write"
         ]
       },

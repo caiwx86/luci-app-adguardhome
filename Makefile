@@ -8,15 +8,11 @@ include $(TOPDIR)/rules.mk
 PKG_NAME:=luci-app-adguardhome
 PKG_MAINTAINER:=kenzok8
 PKG_VERSION:=1.0
-PKG_RELEASE:=25
+PKG_RELEASE:=26
 
 LUCI_TITLE:=LuCI app for AdGuardHome
 LUCI_PKGARCH:=all
-LUCI_DEPENDS:=+ca-certs +curl +wget-ssl +jsonfilter +flock +jq +PACKAGE_$(PKG_NAME)_INCLUDE_binary:adguardhome
-# luci-compat only exists in ucode-based LuCI (24.10+)
-ifneq ($(wildcard $(TOPDIR)/feeds/luci/luci-compat/Makefile),)
-  LUCI_DEPENDS+= +luci-compat
-endif
+LUCI_DEPENDS:=+luci-base +ca-certs +curl +wget-ssl +jsonfilter +flock +jq +PACKAGE_$(PKG_NAME)_INCLUDE_binary:adguardhome
 LUCI_DESCRIPTION:=LuCI support for AdGuardHome
 
 define Package/$(PKG_NAME)/config

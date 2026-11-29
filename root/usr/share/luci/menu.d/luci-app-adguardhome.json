@@ -32,8 +32,8 @@
   "title": "运维",
   "order": 3,
   "action": {
-   "type": "cbi",
-   "path": "AdGuardHome/tools"
+   "type": "view",
+   "path": "luci-app-adguardhome/tools"
   }
  },
  "admin/services/AdGuardHome/log": {
@@ -48,16 +48,16 @@
   "title": "手动配置",
   "order": 5,
   "action": {
-   "type": "cbi",
-   "path": "AdGuardHome/manual"
+   "type": "view",
+   "path": "luci-app-adguardhome/manual"
   }
  },
  "admin/services/AdGuardHome/diag": {
   "title": "诊断",
   "order": 6,
   "action": {
-   "type": "cbi",
-   "path": "AdGuardHome/diag"
+   "type": "view",
+   "path": "luci-app-adguardhome/diag"
   }
  }
 }
