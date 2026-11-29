@@ -109,6 +109,8 @@ jobs:
           ./scripts/feeds install -a -p packages
           # Our package is copied into package/; remove any same-name feed link.
           rm -rf package/feeds/luci/luci-app-adguardhome package/feeds/packages/luci-app-adguardhome
+          echo 'CONFIG_ALL=n' >> .config
+          echo 'CONFIG_ALL_KMODS=n' >> .config
           echo 'CONFIG_PACKAGE_luci-app-adguardhome=m' >> .config
 
           # Ubuntu runners may provide uutils coreutils as /usr/bin/install,
