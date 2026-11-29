@@ -1,6 +1,6 @@
 <style>
 /* Keep LuCI's native checkbox rendering across themes and browser versions. */
-.cbi-map .cbi-value-field label {
+.cbi-map .cbi-value-field label:not(:empty) {
 	display: inline-flex;
 	align-items: center;
 	gap: 6px;
@@ -14,7 +14,7 @@
 	cursor: pointer;
 	vertical-align: middle;
 }
-.cbi-map .cbi-value-field label:hover {
+.cbi-map .cbi-value-field label:not(:empty):hover {
 	border-color: rgba(0,122,255,.45);
 	background: rgba(0,122,255,.06);
 }
@@ -29,6 +29,9 @@
 	padding: 0;
 	position: static;
 	vertical-align: middle;
+}
+.cbi-map .cbi-value-field .cbi-checkbox > label:empty {
+	display: none !important;
 }
 .cbi-map .cbi-value-field input[type="checkbox"]:focus-visible {
 	outline: 2px solid rgba(0,122,255,.35);
