@@ -8,6 +8,44 @@ STOP=01
 CONFIGURATION=AdGuardHome
 CRON_FILE=/etc/crontabs/root
 
+# Test hooks.  Production uses the standard paths; the unit tests point
+# these at temporary fixtures so no real service/process is touched.
+[ -n "$ADG_PROC_ROOT" ] || ADG_PROC_ROOT=/proc
+[ -n "$ADG_PROC_NET_DIR" ] || ADG_PROC_NET_DIR="$ADG_PROC_ROOT/net"
+[ -n "$ADG_INITD_DIR" ] || ADG_INITD_DIR=/etc/init.d
+[ -n "$ADG_DNSMASQ_INIT" ] || ADG_DNSMASQ_INIT="$ADG_INITD_DIR/dnsmasq"
+
+init_service_stop()
+{
+	local svc="$1"
+	[ -n "$svc" ] && [ -x "$ADG_INITD_DIR/$svc" ] || return 1
+	"$ADG_INITD_DIR/$svc" stop 9>&- >/dev/null 2>&1
+}
+
+dnsmasq_restart()
+{
+	[ -x "$ADG_DNSMASQ_INIT" ] || return 1
+	"$ADG_DNSMASQ_INIT" restart 9>&- >/dev/null 2>&1
+}
+
+dnsmasq_stop()
+{
+	[ -x "$ADG_DNSMASQ_INIT" ] || return 1
+	"$ADG_DNSMASQ_INIT" stop 9>&- >/dev/null 2>&1
+}
+
+dnsmasq_start()
+{
+	[ -x "$ADG_DNSMASQ_INIT" ] || return 1
+	"$ADG_DNSMASQ_INIT" start 9>&- >/dev/null 2>&1
+}
+
+agh_pids()
+{
+	[ -n "$binpath" ] || return 1
+	pgrep "$(basename "$binpath")" 2>/dev/null
+}
+
 extra_command "do_redirect" "0 or 1"
 extra_command "testbackup" "backup or restore"
 extra_command "test_crontab"
@@ -37,7 +75,7 @@ set_forward_dnsmasq()
 	uci -q delete dhcp.@dnsmasq[0].resolvfile
 	uci -q set dhcp.@dnsmasq[0].noresolv=1
 	uci -q commit dhcp
-	/etc/init.d/dnsmasq restart 9>&- >/dev/null 2>&1
+	dnsmasq_restart
 }
 
 stop_forward_dnsmasq()
@@ -59,7 +97,7 @@ stop_forward_dnsmasq()
 		uci -q delete dhcp.@dnsmasq[0].noresolv
 	fi
 	uci -q commit dhcp
-	/etc/init.d/dnsmasq restart 9>&- >/dev/null 2>&1
+	dnsmasq_restart
 }
 
 # Redirect rules are installed either with nftables (fw4, the default on
@@ -354,7 +392,7 @@ repair_service()
 	local unmanaged=""
 	if managed="$(managed_pids)"; then
 		managed=" $managed "
-		for pid in $(pgrep "$binname" 2>/dev/null); do
+		for pid in $(agh_pids); do
 			case "$managed" in
 			*" $pid "*) ;;
 			*) unmanaged="$unmanaged $pid" ;;
@@ -458,25 +496,28 @@ port_inodes()
 		FNR > 1 {
 			split($2, a, ":")
 			if (toupper(a[2]) == p && ($4 == "0A" || $4 == "07")) print $10
-		}' /proc/net/tcp /proc/net/tcp6 /proc/net/udp /proc/net/udp6 2>/dev/null | sort -u
+		}' "$ADG_PROC_NET_DIR/tcp" "$ADG_PROC_NET_DIR/tcp6" "$ADG_PROC_NET_DIR/udp" "$ADG_PROC_NET_DIR/udp6" 2>/dev/null | sort -u
 }
 
 port_pids()
 {
-	local port="$1" inodes inode fd link pid found="" pids=""
-	inodes=" $(port_inodes "$port" | tr '\n' ' ') "
-	[ "$inodes" = "  " ] && return 0
+	local port="$1" inodes="" inode fd link pid found="" pids="" netstat_cmd
+	for inode in $(port_inodes "$port"); do
+		inodes="$inodes $inode"
+	done
+	[ -z "$inodes" ] && return 0
 
-	# netstat is much faster than walking every /proc fd.
-	if command -v netstat >/dev/null 2>&1; then
-		pids="$(netstat -lnp 2>/dev/null | awk -v p=":$port" '$4 ~ p "$" {print $NF}' | sed 's#/.*##' | grep -E '^[0-9]+$' | sort -u | tr '\n' ' ')"
+	netstat_cmd="$ADG_NETSTAT"
+	[ -z "$netstat_cmd" ] && netstat_cmd=netstat
+	if [ "$netstat_cmd" != "none" ] && command -v "$netstat_cmd" >/dev/null 2>&1; then
+		pids="$("$netstat_cmd" -lnp 2>/dev/null | awk -v p=":$port" '$4 ~ p "$" {print $NF}' | sed 's#/.*##' | grep -E '^[0-9]+$' | sort -u)"
 		if [ -n "$pids" ]; then
 			echo $pids
 			return 0
 		fi
 	fi
 
-	for fd in /proc/[0-9]*/fd/*; do
+	for fd in "$ADG_PROC_ROOT"/[0-9]*/fd/*; do
 		link="$(readlink "$fd" 2>/dev/null)" || continue
 		case "$link" in
 		socket:\[*\])
@@ -485,11 +526,11 @@ port_pids()
 			;;
 		*) continue ;;
 		esac
-		case "$inodes" in
+		case " $inodes " in
 		*" $inode "*) ;;
 		*) continue ;;
 		esac
-		pid="${fd#/proc/}"
+		pid="${fd#$ADG_PROC_ROOT/}"
 		pid="${pid%%/*}"
 		case " $found " in
 		*" $pid "*) ;;
@@ -545,7 +586,7 @@ find_free_port()
 
 pid_name()
 {
-	cat "/proc/$1/comm" 2>/dev/null
+	cat "$ADG_PROC_ROOT/$1/comm" 2>/dev/null
 }
 
 dns_service_for()
@@ -592,7 +633,7 @@ free_port_force()
 		else
 			svc="$(dns_service_for "$name")"
 			if [ -n "$svc" ] && [ -x "/etc/init.d/$svc" ]; then
-				/etc/init.d/"$svc" stop 9>&- >/dev/null 2>&1
+				init_service_stop "$svc"
 			else
 				kill -TERM "$pid" 2>/dev/null
 			fi
@@ -618,11 +659,11 @@ restart_dnsmasq_on()
 {
 	local port="$1" old_port="$2"
 	[ -n "$port" ] || return 1
-	[ -x /etc/init.d/dnsmasq ] || return 1
+	[ -x "$ADG_DNSMASQ_INIT" ] || return 1
 	uci -q set dhcp.@dnsmasq[0].port="$port" || return 1
 	uci -q commit dhcp || return 1
 	# Do not let the daemon inherit the redirect lock fd.
-	/etc/init.d/dnsmasq restart 9>&- >/dev/null 2>&1
+	dnsmasq_restart
 	if [ -n "$old_port" ] && [ "$old_port" != "$port" ]; then
 		wait_port_free "$old_port" 10 || return 1
 	fi
@@ -668,7 +709,7 @@ stop_agh_processes()
 	[ -n "$binpath" ] || return 1
 	binname="$(basename "$binpath")"
 	[ -n "$binname" ] || return 1
-	pids="$(pgrep "$binname" 2>/dev/null)"
+	pids="$(agh_pids)"
 	[ -z "$pids" ] && return 0
 
 	for pid in $pids; do
@@ -676,16 +717,16 @@ stop_agh_processes()
 		kill -TERM "$pid" 2>/dev/null
 	done
 	while [ "$i" -lt 10 ]; do
-		pgrep "$binname" >/dev/null 2>&1 || return 0
+		[ -n "$(agh_pids)" ] || return 0
 		sleep 1
 		i=$((i + 1))
 	done
-	for pid in $(pgrep "$binname" 2>/dev/null); do
+	for pid in $(agh_pids); do
 		logger -t AdGuardHome "force-killing stuck AdGuardHome process $pid"
 		kill -KILL "$pid" 2>/dev/null
 	done
 	sleep 1
-	! pgrep "$binname" >/dev/null 2>&1
+	[ -z "$(agh_pids)" ]
 }
 
 ensure_dnsmasq_port()
@@ -708,12 +749,12 @@ ensure_dnsmasq_port()
 
 	# Last resort: stop, free and start again.
 	logger -t AdGuardHome "dnsmasq restart on $want failed, retrying with stop/start"
-	/etc/init.d/dnsmasq stop 9>&- >/dev/null 2>&1
+	dnsmasq_stop
 	sleep 1
 	free_port_force "$want" "dnsmasq" || true
 	uci -q set dhcp.@dnsmasq[0].port="$want"
 	uci -q commit dhcp
-	/etc/init.d/dnsmasq start 9>&- >/dev/null 2>&1
+	dnsmasq_start
 	wait_port_listen "$want" 15
 }
 
@@ -1076,41 +1117,50 @@ get_filesystem()
 
 config_editor()
 {
-	local yaml="$1"
-	local value="$2"
-	local file="$3"
-	local ro="$4"
+	local yaml="$1" value="$2" file="$3" ro="$4"
+	local section key tmp rc
+	section="$(printf '%s' "$yaml" | cut -d. -f1)"
+	key="$(printf '%s' "$yaml" | cut -d. -f2)"
 
 	if [ "$ro" = "1" ]; then
-		awk -v yaml="$yaml" '
-		BEGIN {
-			split(yaml, part, "\\.")
-			i = 1
-			l = length(part)
-			s = ""
-		}
-		{
-			if (match($0, s "" part[i] ":")) {
-				if (i == l) {
-					sub(/^[^:]+: */, "")
-					print
-					exit
-				}
-				s = s "[- ]{2}"
-				i++
+		awk -v section="$section" -v key="$key" '
+			BEGIN { in_sec=0 }
+			$0 ~ "^" section ":[[:space:]]*$" { in_sec=1; next }
+			in_sec && $0 ~ "^[A-Za-z0-9_]+:" { in_sec=0 }
+			in_sec && $0 ~ "^[[:space:]]+" key ":" {
+				sub(/^[[:space:]]+[^:]+:[[:space:]]*/, "")
+				print
+				exit
 			}
-		}' "$file"
-	else
-		# 安全写入：用 sed 只改匹配行，不改其他内容
-		# yaml 路径如 "dns.port" → 匹配带缩进的 "port:" 行
-		local last_key
-		last_key="${yaml##*.}"
-		if grep -qE "^[[:space:]]*${last_key}:" "$file" 2>/dev/null; then
-			sed -i "s|^\\([[:space:]]*${last_key}:\\).*|\\1 ${value}|" "$file"
-		else
-			echo "${last_key}: ${value}" >> "$file"
-		fi
+		' "$file"
+		return
 	fi
+
+	# Edit only the key inside its YAML section.  Replacing the first
+	# "port:" line globally would also hit tls/http sections.
+	tmp="$file.tmp.$$"
+	awk -v section="$section" -v key="$key" -v value="$value" '
+		BEGIN { in_sec=0; done=0 }
+		$0 ~ "^" section ":[[:space:]]*$" { in_sec=1; print; next }
+		in_sec && $0 ~ "^[A-Za-z0-9_]+:" { in_sec=0 }
+		in_sec && !done && $0 ~ "^[[:space:]]+" key ":" {
+			match($0, "^[[:space:]]+" key ":")
+			print substr($0, 1, RLENGTH) " " value
+			done=1
+			next
+		}
+		{ print }
+		END { if (!done) exit 2 }
+	' "$file" > "$tmp"
+	rc=$?
+	if [ "$rc" = "0" ]; then
+		# Keep the inode/permissions of the original config file.
+		cat "$tmp" > "$file"
+	else
+		logger -t AdGuardHome "config_editor: key $section.$key not found in $file"
+	fi
+	rm -f "$tmp"
+	return $rc
 }
 
 boot_service() {
@@ -1458,7 +1508,7 @@ stop_service()
 	local binname oldpids
 	config_get binpath $CONFIGURATION binpath "/usr/bin/AdGuardHome"
 	binname="${binpath##*/}"
-	oldpids="$(pgrep "$binname" 2>/dev/null)"
+	oldpids="$(agh_pids)"
 	if [ -n "$binname" ] && [ -n "$oldpids" ]; then
 		(
 			sleep 8
