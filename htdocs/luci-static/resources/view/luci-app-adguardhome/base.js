@@ -75,6 +75,28 @@ function enhanceRedirect(root, data) {
 	field.appendChild(list);
 }
 
+function inlineBasicFields(root) {
+	var port = root.querySelector('.cbi-value[data-field="cbid.AdGuardHome.AdGuardHome.httpport"]');
+	var channel = root.querySelector('.cbi-value[data-field="cbid.AdGuardHome.AdGuardHome.release_channel"]');
+	var update = null;
+	var values = root.querySelectorAll('.cbi-value');
+	for (var i = 0; i < values.length; i++) {
+		var title = values[i].querySelector('.cbi-value-title');
+		if (title && title.textContent.trim() === _('更新')) {
+			update = values[i];
+			break;
+		}
+	}
+	if (!port || !channel || !update || !port.parentNode)
+		return;
+
+	var row = E('div', { 'class': 'adg-basic-inline' });
+	port.parentNode.insertBefore(row, port);
+	row.appendChild(port);
+	row.appendChild(update);
+	row.appendChild(channel);
+}
+
 function collapseSection(root, title) {
 	var sections = root.querySelectorAll('.cbi-section');
 	for (var i = 0; i < sections.length; i++) {
@@ -262,11 +284,13 @@ return view.extend({
 		if (node && typeof node.then === 'function') {
 			return node.then(function(n) {
 				enhanceRedirect(n, data);
+				inlineBasicFields(n);
 				collapseSettings(n);
 				return E('div', { 'class': 'adg-wrap' }, [ n ]);
 			});
 		}
 		enhanceRedirect(node, data);
+		inlineBasicFields(node);
 		collapseSettings(node);
 		return E('div', { 'class': 'adg-wrap' }, [ node ]);
 	}
