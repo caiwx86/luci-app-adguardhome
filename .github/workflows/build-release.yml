@@ -46,7 +46,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y build-essential gawk gettext unzip file \
             libncurses-dev libssl-dev libelf-dev zlib1g-dev python3 python3-dev \
-            python3-setuptools rsync swig time zstd wget bison flex bc gperf
+            python3-setuptools rsync swig time zstd wget bison flex bc gperf coreutils
 
       - name: Download OpenWrt SDK
         env:
@@ -83,17 +83,31 @@ jobs:
           done
           test "$ok" = "1"
           ./scripts/feeds install -a -p luci
-          ./scripts/feeds install -a -p packages
+          ./scripts/feeds install curl wget-ssl jq flock
           # Our package is copied into package/; remove any same-name feed link.
           rm -rf package/feeds/luci/luci-app-adguardhome package/feeds/packages/luci-app-adguardhome
           echo 'CONFIG_PACKAGE_luci-app-adguardhome=m' >> .config
-          make defconfig
+
+          # The SDK may put a non-GNU install wrapper first in PATH.
+          export PATH="/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
+          hash -r
+          echo "install: $(command -v install || true)"
+          install --version 2>&1 | head -1 || true
+          rm -rf /tmp/sdk/staging_dir/host/bin/install /tmp/sdk/staging_dir/host/bin/ginstall
+
+          force=""
+          if ! make defconfig; then
+            echo "defconfig prerequisite check failed; retrying with FORCE=1"
+            make defconfig FORCE=1
+            force="FORCE=1"
+          fi
+          echo "ADG_FORCE=$force" >> "$GITHUB_ENV"
 
       - name: Compile package
         run: |
           set -euo pipefail
           cd /tmp/sdk
-          make package/luci-app-adguardhome/compile V=s -j"$(nproc)"
+          make package/luci-app-adguardhome/compile $ADG_FORCE V=s -j"$(nproc)"
           mkdir -p "$GITHUB_WORKSPACE/dist"
           mapfile -t pkgs < <(find bin -type f \( -name 'luci-app-adguardhome*.ipk' -o -name 'luci-app-adguardhome*.apk' \))
           if [ "${#pkgs[@]}" -eq 0 ]; then
