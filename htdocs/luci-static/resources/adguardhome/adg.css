@@ -2,17 +2,19 @@
 .adg-wrap {
 	--adg-primary-rgb: 0, 122, 255;
 	--adg-primary: rgba(var(--adg-primary-rgb), 0.9);
+	--adg-accent: #007aff;
 	--adg-card-bg: rgba(128, 128, 128, 0.04);
 	--adg-card-border: rgba(128, 128, 128, 0.16);
-	--adg-card-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
-	--adg-card-shadow-hover: 0 6px 24px rgba(0, 0, 0, 0.07);
-	--adg-radius: 12px;
+	--adg-card-shadow: 0 2px 10px rgba(0, 0, 0, 0.035);
+	--adg-card-shadow-hover: 0 5px 18px rgba(0, 0, 0, 0.075);
+	--adg-radius: 14px;
 	--adg-label-muted: rgba(60, 66, 76, 0.85);
 	--adg-input-bg: rgba(128, 128, 128, 0.05);
 	--adg-input-border: rgba(128, 128, 128, 0.2);
 	--adg-ok: #2db84a;
 	--adg-warn: #e0a02f;
 	--adg-bad: #d05050;
+	color-scheme: light;
 }
 
 /* Dark mode: triggered either by OS preference, or by an explicit class
@@ -25,6 +27,7 @@
 		--adg-input-bg: rgba(255, 255, 255, 0.06);
 		--adg-input-border: rgba(255, 255, 255, 0.22);
 		--adg-label-muted: rgba(220, 226, 232, 0.88);
+		color-scheme: dark;
 	}
 }
 .adg-wrap.adg-dark {
@@ -33,6 +36,7 @@
 	--adg-input-bg: rgba(255, 255, 255, 0.06);
 	--adg-input-border: rgba(255, 255, 255, 0.22);
 	--adg-label-muted: rgba(220, 226, 232, 0.88);
+	color-scheme: dark;
 }
 /* LuCI's selected theme is authoritative. If the OS/browser prefers dark but
    Argon/bootstrap is in light mode, keep contrast tuned for a light surface. */
@@ -43,6 +47,7 @@
 	--adg-input-border: rgba(50, 50, 93, 0.18);
 	--adg-label-muted: rgba(50, 50, 93, 0.78);
 	color: #32325d;
+	color-scheme: light;
 }
 .adg-wrap:not(.adg-dark) .cbi-value-description,
 .adg-wrap:not(.adg-dark) .cbi-section-descr,
@@ -103,7 +108,7 @@
    Bootstrap theme has sidebar; Argon is full-width. Let the theme decide the
    outer container width — we only cap the card content. */
 .adg-wrap .cbi-section {
-	max-width: 1000px;
+	max-width: 1120px;
 }
 
 /* every CBI section becomes a card */
@@ -112,8 +117,8 @@
 	border: 1px solid var(--adg-card-border);
 	border-radius: var(--adg-radius);
 	box-shadow: var(--adg-card-shadow);
-	padding: 18px 22px;
-	margin: 16px 0;
+	padding: 20px 24px;
+	margin: 18px 0;
 	transition: box-shadow .2s ease;
 }
 .adg-wrap .cbi-section:hover {
@@ -156,6 +161,8 @@
 	max-width: 420px;
 	width: 100%;
 	box-shadow: none;
+	min-height: 38px;
+	transition: border-color .16s ease, box-shadow .16s ease, background-color .16s ease;
 }
 .adg-wrap .cbi-value-field textarea {
 	max-width: 420px;
@@ -179,13 +186,34 @@
 .adg-wrap .cbi-value-description {
 	color: var(--adg-label-muted);
 	font-size: 12.5px;
-	margin-top: 4px;
+	line-height: 1.55;
+	margin-top: 6px;
 }
 
 /* between-row separator gone (the card itself is the boundary) */
 .adg-wrap .cbi-value {
 	border-bottom: 0 !important;
-	padding: 8px 0;
+	padding: 10px 0;
+}
+
+/* Consistent rhythm and clear focus across LuCI themes. */
+.adg-wrap .cbi-section > h3,
+.adg-wrap .cbi-section > legend { line-height: 1.45; }
+.adg-wrap .cbi-value-field input[type="checkbox"],
+.adg-wrap .cbi-value-field input[type="radio"] { accent-color: var(--adg-accent); }
+.adg-wrap :focus-visible { outline-color: rgba(var(--adg-primary-rgb), .72); }
+.adg-wrap .cbi-value-field .cbi-button,
+.adg-wrap .cbi-value-field button,
+.adg-wrap .cbi-value-field input[type="button"] {
+	border-radius: 8px;
+	min-height: 36px;
+	transition: transform .14s ease, box-shadow .14s ease;
+}
+.adg-wrap .cbi-value-field .cbi-button:hover,
+.adg-wrap .cbi-value-field button:hover,
+.adg-wrap .cbi-value-field input[type="button"]:hover {
+	transform: translateY(-1px);
+	box-shadow: 0 3px 10px rgba(0, 0, 0, .10);
 }
 
 /* MultiValue checkbox groups — let items flow inline and wrap naturally */
@@ -356,5 +384,12 @@
 	.adg-wrap .cbi-tooltip-container,
 	.adg-wrap .cbi-tooltip {
 		display: none !important;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.adg-wrap *, .adg-ov-root * {
+		transition-duration: .01ms !important;
+		scroll-behavior: auto !important;
 	}
 }
