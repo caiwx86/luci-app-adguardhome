@@ -104,13 +104,12 @@ o = s:option(MultiValue, "wan_ifname", translate("WAN 侧排除接口"),
 o.rmempty = true
 o.cast = "string"
 o.delimiter = " "
-o.widget = "checkbox"
+o.widget = "select"
+o.size = 1
 
--- Enumerate configured OpenWrt network interfaces (logical WAN/WWAN/etc.),
--- rather than asking users to type kernel device names. Also add the actual
--- L3 devices currently attached to WAN interfaces when the runtime API is
--- available. Preserve any previously saved values so they remain editable
--- after a device is renamed or temporarily disconnected.
+-- Populate from this router's actual physical network ports. A logical WAN
+-- name is not necessarily the kernel port name, and virtual devices such as
+-- br-lan/tun0 must not be presented as physical ports.
 local wan_candidates, wan_seen = {}, {}
 local function add_wan_candidate(name, label)
 	if name and name ~= "" and not wan_seen[name] then
@@ -119,52 +118,27 @@ local function add_wan_candidate(name, label)
 	end
 end
 
-local network_ok, network = pcall(require, "luci.model.network")
-if network_ok and network then
-	local net_ok, net = pcall(network.init)
+for name in fs.dir("/sys/class/net") do
+	if name ~= "" and fs.access("/sys/class/net/" .. name .. "/device") then
+		add_wan_candidate(name, name)
+	end
+end
+
+-- Fallback for devices which do not expose physical ports via sysfs.
+if #wan_candidates == 0 then
+	local net_ok, net = pcall(require, "luci.model.network")
 	if net_ok and net then
-		local ifaces_ok, ifaces = pcall(net.get_interfaces, net)
-		if not ifaces_ok then ifaces = {} end
-		for _, iface in ipairs(ifaces) do
-			local name_ok, name = pcall(iface.name, iface)
-			local proto_ok, proto = pcall(iface.proto, iface)
-			if not name_ok then name = nil end
-			if not proto_ok then proto = nil end
-			if name and (name == "wan" or name:match("^wan[0-9_%-]*$") or name:match("^wwan[0-9_%-]*$")) then
-				local label = name .. (proto and proto ~= "" and (" · " .. proto) or "")
-				add_wan_candidate(name, label)
-				local dev_ok, device = pcall(iface.get_device, iface)
-				if dev_ok and device then
-					local device_ok, device_name = pcall(device.name, device)
-					if device_ok and device_name then
-						add_wan_candidate(device_name, device_name .. " · " .. label)
-					end
-				end
-				local l3_ok, l3_device = pcall(iface.get_l3_device, iface)
-				local l3_name
-				if l3_ok and type(l3_device) == "string" then
-					l3_name = l3_device
-				elseif l3_ok and l3_device then
-					local name_ok, name = pcall(l3_device.name, l3_device)
-					if name_ok then l3_name = name end
-				end
-				if l3_name and l3_name ~= "" then
-					add_wan_candidate(l3_name, l3_name .. " · " .. label)
+		local init_ok, instance = pcall(net.init)
+		if init_ok and instance then
+			local devices_ok, devices = pcall(instance.get_devices, instance)
+			if devices_ok then
+				for _, device in ipairs(devices or {}) do
+					local name_ok, name = pcall(device.name, device)
+					if name_ok then add_wan_candidate(name, name) end
 				end
 			end
 		end
 	end
-end
-
--- Fallback for older LuCI / ubus APIs: read configured logical networks.
-if #wan_candidates == 0 then
-	local uci_net = require("luci.model.uci").cursor()
-	uci_net:foreach("network", "interface", function(section)
-		local name = section[".name"]
-		if name and (name == "wan" or name:match("^wan[0-9_%-]*$") or name:match("^wwan[0-9_%-]*$")) then
-			add_wan_candidate(name, name .. (section.proto and (" · " .. section.proto) or ""))
-		end
-	end)
 end
 
 local saved_wan = uci:get_list("AdGuardHome", "AdGuardHome", "wan_ifname") or {}
