@@ -145,10 +145,10 @@ return view.extend({
 		var msg = E('span', { 'class': 'adg-actmsg' });
 
 		var refresh = E('a', { 'class': 'btn cbi-button', 'href': '?' }, _('Refresh'));
-		var copy = E('button', { 'type': 'button', 'class': 'btn cbi-button' }, _('Copy diagnostics'));
-		var backup = E('button', { 'type': 'button', 'class': 'btn cbi-button cbi-button-apply' }, _('Backup config'));
-		var restore = E('button', { 'type': 'button', 'class': 'btn cbi-button' }, _('Restore config'));
-		var rollback = E('button', { 'type': 'button', 'class': 'btn cbi-button', 'disabled': data.old ? null : 'disabled' }, _('Rollback core'));
+		var copy = E('button', { 'type': 'button', 'class': 'btn cbi-button' }, _('复制诊断报告'));
+		var backup = E('button', { 'type': 'button', 'class': 'btn cbi-button cbi-button-apply' }, _('备份配置'));
+		var restore = E('button', { 'type': 'button', 'class': 'btn cbi-button' }, _('恢复配置'));
+		var rollback = E('button', { 'type': 'button', 'class': 'btn cbi-button', 'disabled': data.old ? null : 'disabled' }, _('回滚核心'));
 
 		copy.addEventListener('click', function() {
 			var text = reportPane.textContent || '';
