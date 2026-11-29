@@ -111,4 +111,9 @@ o.write = function(self, section, value)
 	end
 end
 
+-- Checkbox styling ------------------------------------------------
+-- A style-only section; the template hides itself after loading CSS.
+local style_section = m:section(SimpleSection)
+style_section.template = "AdGuardHome/tools_style"
+
 return m

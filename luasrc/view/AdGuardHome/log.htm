@@ -6,20 +6,74 @@
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
-	gap: 8px;
-	margin-bottom: 6px;
+	gap: 10px;
+	margin: 2px 0 10px;
 }
-.adg-log-controls label {
+.adg-check {
 	display: inline-flex;
 	align-items: center;
-	gap: 3px;
-	font-size: 13px;
+	gap: 7px;
+	padding: 4px 11px;
+	border: 1px solid rgba(128,128,128,.28);
+	border-radius: 999px;
+	background: rgba(128,128,128,.06);
+	color: inherit;
+	font-size: 12.5px;
+	line-height: 1.5;
 	cursor: pointer;
+	user-select: none;
+	transition: border-color .15s ease, background .15s ease;
 }
-.adg-log-controls input[type="checkbox"] {
-	vertical-align: middle;
-	height: auto;
+.adg-check:hover {
+	border-color: rgba(0,122,255,.45);
+	background: rgba(0,122,255,.06);
+}
+.adg-check input[type="checkbox"] {
+	-webkit-appearance: none;
+	appearance: none;
+	width: 15px;
+	height: 15px;
+	min-width: 15px;
 	margin: 0;
+	padding: 0;
+	border: 1.5px solid rgba(128,128,128,.6);
+	border-radius: 4px;
+	background: transparent;
+	position: relative;
+	cursor: pointer;
+	box-sizing: border-box;
+	vertical-align: middle;
+	transition: background .15s ease, border-color .15s ease;
+}
+.adg-check input[type="checkbox"]:checked {
+	background: #007aff;
+	border-color: #007aff;
+}
+.adg-check input[type="checkbox"]:checked::after {
+	content: "";
+	position: absolute;
+	left: 4px;
+	top: 1px;
+	width: 4px;
+	height: 8px;
+	border: solid #fff;
+	border-width: 0 2px 2px 0;
+	transform: rotate(45deg);
+}
+.adg-check input[type="checkbox"]:focus-visible {
+	outline: 2px solid rgba(0,122,255,.35);
+	outline-offset: 2px;
+}
+body.dark .adg-check {
+	border-color: rgba(255,255,255,.22);
+	background: rgba(255,255,255,.05);
+}
+body.dark .adg-check:hover {
+	border-color: rgba(0,122,255,.65);
+	background: rgba(0,122,255,.12);
+}
+body.dark .adg-check input[type="checkbox"] {
+	border-color: rgba(255,255,255,.5);
 }
 .adg-log-pane {
 	height: 60vh;
@@ -47,9 +101,15 @@ body.dark .adg-log-pane { border-color: rgba(255,255,255,.1); }
 .adg-syslog-head input[type="button"] { margin:0; }
 </style>
 <div class="adg-log-controls">
-	<label><input type="checkbox" value="reverse" onclick="return reverselog()" checked><%:reverse%></input></label>
+	<label class="adg-check">
+		<input type="checkbox" value="reverse" onclick="return reverselog()" checked />
+		<span><%:reverse%></span>
+	</label>
 	<%if self.timereplace then%>
-	<label><input type="checkbox" value="localtime" onclick="return chlogtime()" checked><%:localtime%></input></label>
+	<label class="adg-check">
+		<input type="checkbox" value="localtime" onclick="return chlogtime()" checked />
+		<span><%:localtime%></span>
+	</label>
 	<%end%>
 </div>
 <pre id="cbid.logview.1.conf" class="adg-log-pane" style="line-height:1.35 !important"></pre>

@@ -1,0 +1,87 @@
+<style>
+/* Maintenance page: CBI multi-value checkbox groups. */
+.cbi-map input[type="checkbox"] {
+	-webkit-appearance: none;
+	appearance: none;
+	width: 16px;
+	height: 16px;
+	min-width: 16px;
+	margin: 3px 7px 3px 0;
+	padding: 0;
+	border: 1.5px solid rgba(128,128,128,.6);
+	border-radius: 4px;
+	background: transparent;
+	position: relative;
+	vertical-align: -3px;
+	cursor: pointer;
+	box-sizing: border-box;
+	transition: background .15s ease, border-color .15s ease;
+}
+.cbi-map input[type="checkbox"]:checked {
+	background: #007aff;
+	border-color: #007aff;
+}
+.cbi-map input[type="checkbox"]:checked::after {
+	content: "";
+	position: absolute;
+	left: 4px;
+	top: 1px;
+	width: 4px;
+	height: 8px;
+	border: solid #fff;
+	border-width: 0 2px 2px 0;
+	transform: rotate(45deg);
+}
+.cbi-map input[type="checkbox"]:focus-visible {
+	outline: 2px solid rgba(0,122,255,.35);
+	outline-offset: 2px;
+}
+.cbi-map .cbi-value-field:has(input[type="checkbox"]) {
+	line-height: 1.9;
+}
+.cbi-map label input[type="checkbox"] {
+	margin-right: 0;
+}
+.cbi-map .cbi-value-field label,
+.cbi-map label:has(input[type="checkbox"]) {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	margin: 3px 8px 3px 0;
+	padding: 3px 9px;
+	border: 1px solid rgba(128,128,128,.25);
+	border-radius: 7px;
+	background: rgba(128,128,128,.05);
+	font-size: 12.5px;
+	line-height: 1.45;
+	cursor: pointer;
+	vertical-align: middle;
+	transition: border-color .15s ease, background .15s ease;
+}
+.cbi-map label:has(input[type="checkbox"]:checked) {
+	border-color: rgba(0,122,255,.5);
+	background: rgba(0,122,255,.08);
+}
+.cbi-map .cbi-value-field label:hover,
+.cbi-map label:has(input[type="checkbox"]):hover {
+	border-color: rgba(0,122,255,.45);
+	background: rgba(0,122,255,.06);
+}
+body.dark .cbi-map input[type="checkbox"] {
+	border-color: rgba(255,255,255,.5);
+}
+body.dark .cbi-map .cbi-value-field label,
+body.dark .cbi-map label:has(input[type="checkbox"]) {
+	border-color: rgba(255,255,255,.2);
+	background: rgba(255,255,255,.04);
+}
+body.dark .cbi-map label:has(input[type="checkbox"]:checked) {
+	border-color: rgba(0,122,255,.7);
+	background: rgba(0,122,255,.14);
+}
+/* This section only injects the stylesheet; hide its empty CBI box. */
+.cbi-section:has(.adg-tools-style) {
+	display: none;
+}
+</style>
+<span class="adg-tools-style" hidden></span>
