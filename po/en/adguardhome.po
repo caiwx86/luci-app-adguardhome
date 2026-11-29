@@ -134,8 +134,8 @@ msgstr "Password, backup, cron jobs and download sources"
 msgid "日志文件"
 msgstr "Log file"
 
-msgid "核心执行文件 (推荐)"
-msgstr "Core binary (recommended)"
+msgid "核心执行文件 (覆盖固件自带核心)"
+msgstr "Core binary (overwrites the packaged core)"
 
 msgid "配置文件 (必选)"
 msgstr "Configuration (required)"
@@ -152,8 +152,8 @@ msgstr "Query log querylog.json (uses space)"
 msgid "过滤规则 filters (推荐)"
 msgstr "Filters (recommended)"
 
-msgid "刷固件 (sysupgrade) 时保留这些文件。普通用户按推荐勾选即可：核心 + 配置 + filters + sessions.db + stats.db。日志和 querylog 通常不需要保留（querylog 可能占数十 MB）。"
-msgstr "Files kept across sysupgrade. The recommended set is core + configuration + filters + sessions.db + stats.db. Logs and querylog are usually not needed (querylog can be tens of MB)."
+msgid "刷固件 (sysupgrade) 时保留这些文件。推荐只保留配置与数据：配置 + filters + sessions.db + stats.db。核心执行文件不要保留，否则升级后镜像自带的新核心会被旧核心覆盖。日志和 querylog 通常不需要保留（querylog 可能占数十 MB）。"
+msgstr "Files kept across sysupgrade. Prefer configuration and data only: config + filters + sessions.db + stats.db. Do not keep the core binary, or the old core will overwrite the one shipped in the new firmware image. Logs and querylog are usually not needed (querylog can be tens of MB)."
 
 msgid "关机时把这些文件复制到下方「备份工作目录路径」，下次开机如果 workdir/data 为空会自动恢复。仅当工作目录位于 tmpfs（如 /tmp）时才需要勾选，持久化路径无需备份。"
 msgstr "Copy these files to the backup workdir on shutdown and restore them on boot when workdir/data is empty. Only useful when the workdir is on tmpfs (e.g. /tmp)."

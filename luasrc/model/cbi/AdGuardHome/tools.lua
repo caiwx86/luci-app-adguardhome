@@ -26,8 +26,8 @@ o.rmempty = true
 
 -- Upgrade keep files ---------------------------------------------
 o = s:option(MultiValue, "upprotect", translate("Keep files when system upgrade"),
-	translate("刷固件 (sysupgrade) 时保留这些文件。普通用户按推荐勾选即可：核心 + 配置 + filters + sessions.db + stats.db。日志和 querylog 通常不需要保留（querylog 可能占数十 MB）。"))
-o:value("$binpath",                       translate("核心执行文件 (推荐)"))
+	translate("刷固件 (sysupgrade) 时保留这些文件。推荐只保留配置与数据：配置 + filters + sessions.db + stats.db。核心执行文件不要保留，否则升级后镜像自带的新核心会被旧核心覆盖。日志和 querylog 通常不需要保留（querylog 可能占数十 MB）。"))
+o:value("$binpath",                       translate("核心执行文件 (覆盖固件自带核心)"))
 o:value("$configpath",                    translate("配置文件 (必选)"))
 o:value("$logfile",                       translate("日志文件"))
 o:value("$workdir/data/sessions.db",      translate("登录会话 sessions.db (推荐)"))
@@ -35,7 +35,7 @@ o:value("$workdir/data/stats.db",         translate("统计 stats.db (推荐)"))
 o:value("$workdir/data/querylog.json",    translate("查询日志 querylog.json (占空间)"))
 o:value("$workdir/data/filters",          translate("过滤规则 filters (推荐)"))
 o.widget = "checkbox"
-o.default = "$binpath $configpath $workdir/data/sessions.db $workdir/data/stats.db $workdir/data/filters"
+o.default = "$configpath $workdir/data/sessions.db $workdir/data/stats.db $workdir/data/filters"
 o.optional = false
 
 -- Backup workdir -------------------------------------------------

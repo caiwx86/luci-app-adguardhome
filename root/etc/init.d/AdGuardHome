@@ -1081,10 +1081,20 @@ start_service() {
 
 	config_get upprotect $CONFIGURATION upprotect ""
 	# The tools page only persists this option after it has been saved once.
-	# Keep the recommended files by default, otherwise a sysupgrade silently
-	# loses the core and /etc/AdGuardHome.yaml.
+	# Keep configuration and data by default so a sysupgrade does not lose
+	# /etc/AdGuardHome.yaml or the statistics. The core binary is deliberately
+	# not kept: $binpath is owned by the adguardhome package (or re-downloaded
+	# when it is missing), and a stale copy restored from keep.d would shadow
+	# the core shipped in the new firmware image.
 	if ! uci -q get AdGuardHome.AdGuardHome.upprotect >/dev/null 2>&1; then
-		upprotect='$binpath $configpath $workdir/data/sessions.db $workdir/data/stats.db $workdir/data/filters'
+		upprotect='$configpath $workdir/data/sessions.db $workdir/data/stats.db $workdir/data/filters'
+	fi
+
+	# Warn when the running core is not the one shipped in the current image.
+	# This is what a keep.d entry carrying $binpath used to cause silently.
+	if [ -f "/rom$binpath" ] && [ -x "$binpath" ] && ! cmp -s "/rom$binpath" "$binpath" 2>/dev/null; then
+		logger -t AdGuardHome -p daemon.notice \
+			"core $binpath differs from the firmware image /rom$binpath; the packaged core is restored on the next sysupgrade unless $binpath is kept in upprotect"
 	fi
 	config_get logfile $CONFIGURATION logfile ""
 	mkdir -p /lib/upgrade/keep.d
