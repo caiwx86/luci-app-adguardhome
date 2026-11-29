@@ -14,43 +14,24 @@ INTERVAL=
 
 refresh_config()
 {
-	local cp wd lf
-
-	CONFIG="$ADG_CONFIGPATH"
-	if [ -z "$ADG_CONFIGPATH" ]; then
-		cp=$(uci -q get AdGuardHome.AdGuardHome.configpath 2>/dev/null)
-		[ -n "$cp" ] && CONFIG="$cp"
-	fi
+	CONFIG=$(uci -q get AdGuardHome.AdGuardHome.configpath 2>/dev/null)
 	[ -n "$CONFIG" ] || CONFIG=/etc/AdGuardHome.yaml
 
-	WORKDIR="$ADG_WORKDIR"
-	if [ -z "$ADG_WORKDIR" ]; then
-		wd=$(uci -q get AdGuardHome.AdGuardHome.workdir 2>/dev/null)
-		[ -n "$wd" ] && WORKDIR="$wd"
-	fi
+	WORKDIR=$(uci -q get AdGuardHome.AdGuardHome.workdir 2>/dev/null)
 	[ -n "$WORKDIR" ] || WORKDIR=/etc/AdGuardHome
 
-	LEASES_JSON="$ADG_LEASES_JSON"
-	[ -n "$LEASES_JSON" ] || LEASES_JSON="$WORKDIR/data/leases.json"
+	LEASES_JSON="$WORKDIR/data/leases.json"
 
-	LEASE_FILE="$ADG_DHCP_LEASES"
-	if [ -z "$ADG_DHCP_LEASES" ]; then
-		lf=$(uci -q get dhcp.@dnsmasq[0].leasefile 2>/dev/null)
-		[ -n "$lf" ] && LEASE_FILE="$lf"
-	fi
+	LEASE_FILE=$(uci -q get dhcp.@dnsmasq[0].leasefile 2>/dev/null)
 	[ -n "$LEASE_FILE" ] || LEASE_FILE=/tmp/dhcp.leases
 
-	MODE="$ADG_MODE"
-	[ -n "$MODE" ] || MODE=$(uci -q get AdGuardHome.AdGuardHome.redirect 2>/dev/null)
+	MODE=$(uci -q get AdGuardHome.AdGuardHome.redirect 2>/dev/null)
 
-	DHCP_ENABLED="$ADG_DHCP_ENABLED"
-	if [ -z "$ADG_DHCP_ENABLED" ]; then
-		DHCP_ENABLED=$(awk '
-			/^dhcp:[[:space:]]*$/ { in_dhcp=1; next }
-			in_dhcp && /^[^[:space:]]/ { in_dhcp=0 }
-			in_dhcp && /^[[:space:]]+enabled:[[:space:]]*true/ { print "1"; exit }
-		' "$CONFIG" 2>/dev/null)
-	fi
+	DHCP_ENABLED=$(awk '
+		/^dhcp:[[:space:]]*$/ { in_dhcp=1; next }
+		in_dhcp && /^[^[:space:]]/ { in_dhcp=0 }
+		in_dhcp && /^[[:space:]]+enabled:[[:space:]]*true/ { print "1"; exit }
+	' "$CONFIG" 2>/dev/null)
 }
 
 parse_expiry()
@@ -82,8 +63,7 @@ sync_once()
 	fi
 	jq -e '.leases | type == "array"' "$LEASES_JSON" >/dev/null 2>&1 || return 0
 
-	now="$ADG_NOW"
-	[ -n "$now" ] || now=$(date -u +%s)
+	now=$(date -u +%s)
 	case "$now" in
 	''|*[!0-9]*) return 0 ;;
 	esac
@@ -142,11 +122,7 @@ sync_once()
 	return 0
 }
 
-INTERVAL="$AGH_LEASES_INTERVAL"
-[ -n "$INTERVAL" ] || INTERVAL=30
-case "$INTERVAL" in
-''|*[!0-9]*|0) INTERVAL=30 ;;
-esac
+INTERVAL=30
 
 case "$1" in
 watch)

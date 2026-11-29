@@ -63,16 +63,6 @@
 
 > 默认 Web 登录：**admin / admin**。首次登录后请立即在「运维 → 修改网页管理密码」中修改。
 
-## 测试
-
-仓库自带功能单元测试（不接触真实服务，使用 mock 的 proc/net、dnsmasq 和进程表）：
-
-```sh
-sh tests/run-tests.sh
-```
-
-覆盖固定端口准备、dnsmasq 迁移/停起重试、端口 PID 解析（netstat 与 /proc 回退）、YAML 分段编辑、nftables/iptables 规则、reload 顺序、旧 AGH 停止和重定向状态机。
-
 ## 安装
 
 ### Feed 方式

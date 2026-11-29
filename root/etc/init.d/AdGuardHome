@@ -8,52 +8,6 @@ STOP=01
 CONFIGURATION=AdGuardHome
 CRON_FILE=/etc/crontabs/root
 
-# Test hooks.  Production uses the standard paths; the unit tests point
-# these at temporary fixtures so no real service/process is touched.
-[ -n "$ADG_PROC_ROOT" ] || ADG_PROC_ROOT=/proc
-[ -n "$ADG_PROC_NET_DIR" ] || ADG_PROC_NET_DIR="$ADG_PROC_ROOT/net"
-[ -n "$ADG_INITD_DIR" ] || ADG_INITD_DIR=/etc/init.d
-[ -n "$ADG_DNSMASQ_INIT" ] || ADG_DNSMASQ_INIT="$ADG_INITD_DIR/dnsmasq"
-[ -n "$ADG_LEASE_SCRIPT" ] || ADG_LEASE_SCRIPT=/usr/share/AdGuardHome/agh_leases.sh
-
-init_service_stop()
-{
-	local svc="$1"
-	[ -n "$svc" ] && [ -x "$ADG_INITD_DIR/$svc" ] || return 1
-	"$ADG_INITD_DIR/$svc" stop 9>&- >/dev/null 2>&1
-}
-
-dnsmasq_restart()
-{
-	[ -x "$ADG_DNSMASQ_INIT" ] || return 1
-	"$ADG_DNSMASQ_INIT" restart 9>&- >/dev/null 2>&1
-}
-
-dnsmasq_stop()
-{
-	[ -x "$ADG_DNSMASQ_INIT" ] || return 1
-	"$ADG_DNSMASQ_INIT" stop 9>&- >/dev/null 2>&1
-}
-
-dnsmasq_start()
-{
-	[ -x "$ADG_DNSMASQ_INIT" ] || return 1
-	"$ADG_DNSMASQ_INIT" start 9>&- >/dev/null 2>&1
-}
-
-agh_pids()
-{
-	[ -n "$binpath" ] || return 1
-	pgrep "$(basename "$binpath")" 2>/dev/null
-}
-
-extra_command "do_redirect" "0 or 1"
-extra_command "testbackup" "backup or restore"
-extra_command "test_crontab"
-extra_command "force_reload"
-extra_command "isrunning"
-extra_command "repair" "detect and repair common service issues"
-
 set_forward_dnsmasq()
 {
 	local PORT="$1"
@@ -76,7 +30,7 @@ set_forward_dnsmasq()
 	uci -q delete dhcp.@dnsmasq[0].resolvfile
 	uci -q set dhcp.@dnsmasq[0].noresolv=1
 	uci -q commit dhcp
-	dnsmasq_restart
+	/etc/init.d/dnsmasq restart 9>&- >/dev/null 2>&1
 }
 
 stop_forward_dnsmasq()
@@ -98,7 +52,7 @@ stop_forward_dnsmasq()
 		uci -q delete dhcp.@dnsmasq[0].noresolv
 	fi
 	uci -q commit dhcp
-	dnsmasq_restart
+	/etc/init.d/dnsmasq restart 9>&- >/dev/null 2>&1
 }
 
 # Redirect rules are installed either with nftables (fw4, the default on
@@ -393,7 +347,7 @@ repair_service()
 	local unmanaged=""
 	if managed="$(managed_pids)"; then
 		managed=" $managed "
-		for pid in $(agh_pids); do
+		for pid in $(pgrep "$binname" 2>/dev/null); do
 			case "$managed" in
 			*" $pid "*) ;;
 			*) unmanaged="$unmanaged $pid" ;;
@@ -497,28 +451,26 @@ port_inodes()
 		FNR > 1 {
 			split($2, a, ":")
 			if (toupper(a[2]) == p && ($4 == "0A" || $4 == "07")) print $10
-		}' "$ADG_PROC_NET_DIR/tcp" "$ADG_PROC_NET_DIR/tcp6" "$ADG_PROC_NET_DIR/udp" "$ADG_PROC_NET_DIR/udp6" 2>/dev/null | sort -u
+		}' "/proc/net/tcp" "/proc/net/tcp6" "/proc/net/udp" "/proc/net/udp6" 2>/dev/null | sort -u
 }
 
 port_pids()
 {
-	local port="$1" inodes="" inode fd link pid found="" pids="" netstat_cmd
+	local port="$1" inodes="" inode fd link pid found="" pids=""
 	for inode in $(port_inodes "$port"); do
 		inodes="$inodes $inode"
 	done
 	[ -z "$inodes" ] && return 0
 
-	netstat_cmd="$ADG_NETSTAT"
-	[ -z "$netstat_cmd" ] && netstat_cmd=netstat
-	if [ "$netstat_cmd" != "none" ] && command -v "$netstat_cmd" >/dev/null 2>&1; then
-		pids="$("$netstat_cmd" -lnp 2>/dev/null | awk -v p=":$port" '$4 ~ p "$" {print $NF}' | sed 's#/.*##' | grep -E '^[0-9]+$' | sort -u)"
+	if command -v netstat >/dev/null 2>&1; then
+		pids="$(netstat -lnp 2>/dev/null | awk -v p=":$port" '$4 ~ p "$" {print $NF}' | sed 's#/.*##' | grep -E '^[0-9]+$' | sort -u)"
 		if [ -n "$pids" ]; then
 			echo $pids
 			return 0
 		fi
 	fi
 
-	for fd in "$ADG_PROC_ROOT"/[0-9]*/fd/*; do
+	for fd in /proc/[0-9]*/fd/*; do
 		link="$(readlink "$fd" 2>/dev/null)" || continue
 		case "$link" in
 		socket:\[*\])
@@ -531,7 +483,7 @@ port_pids()
 		*" $inode "*) ;;
 		*) continue ;;
 		esac
-		pid="${fd#$ADG_PROC_ROOT/}"
+		pid="${fd#/proc/}"
 		pid="${pid%%/*}"
 		case " $found " in
 		*" $pid "*) ;;
@@ -570,24 +522,9 @@ wait_port_listen()
 	return 1
 }
 
-find_free_port()
-{
-	local port="$1" i=0
-	[ -z "$port" ] && port=1745
-	while [ "$i" -lt 200 ] && [ "$port" -lt 65535 ]; do
-		if port_free "$port"; then
-			echo "$port"
-			return 0
-		fi
-		port=$((port + 1))
-		i=$((i + 1))
-	done
-	return 1
-}
-
 pid_name()
 {
-	cat "$ADG_PROC_ROOT/$1/comm" 2>/dev/null
+	cat "/proc/$1/comm" 2>/dev/null
 }
 
 dns_service_for()
@@ -634,7 +571,7 @@ free_port_force()
 		else
 			svc="$(dns_service_for "$name")"
 			if [ -n "$svc" ] && [ -x "/etc/init.d/$svc" ]; then
-				init_service_stop "$svc"
+				/etc/init.d/"$svc" stop 9>&- >/dev/null 2>&1
 			else
 				kill -TERM "$pid" 2>/dev/null
 			fi
@@ -660,39 +597,15 @@ restart_dnsmasq_on()
 {
 	local port="$1" old_port="$2"
 	[ -n "$port" ] || return 1
-	[ -x "$ADG_DNSMASQ_INIT" ] || return 1
+	[ -x /etc/init.d/dnsmasq ] || return 1
 	uci -q set dhcp.@dnsmasq[0].port="$port" || return 1
 	uci -q commit dhcp || return 1
 	# Do not let the daemon inherit the redirect lock fd.
-	dnsmasq_restart
+	/etc/init.d/dnsmasq restart 9>&- >/dev/null 2>&1
 	if [ -n "$old_port" ] && [ "$old_port" != "$port" ]; then
 		wait_port_free "$old_port" 10 || return 1
 	fi
 	wait_port_listen "$port" 15
-}
-
-wait_agh_on()
-{
-	local port="$1" timeout="$2" i=0
-	[ -z "$timeout" ] && timeout=25
-	while [ "$i" -lt "$timeout" ]; do
-		[ -n "$(port_inodes "$port")" ] && return 0
-		sleep 1
-		i=$((i + 1))
-	done
-	return 1
-}
-
-dns_query_ok()
-{
-	local server="$1"
-	[ -z "$server" ] && server="127.0.0.1"
-	command -v nslookup >/dev/null 2>&1 || return 0
-	if command -v timeout >/dev/null 2>&1; then
-		timeout 6 nslookup example.com "$server" >/dev/null 2>&1
-	else
-		nslookup example.com "$server" >/dev/null 2>&1
-	fi
 }
 
 port_owned_by_dnsmasq()
@@ -710,7 +623,7 @@ stop_agh_processes()
 	[ -n "$binpath" ] || return 1
 	binname="$(basename "$binpath")"
 	[ -n "$binname" ] || return 1
-	pids="$(agh_pids)"
+	pids="$(pgrep "$binname" 2>/dev/null)"
 	[ -z "$pids" ] && return 0
 
 	for pid in $pids; do
@@ -718,16 +631,16 @@ stop_agh_processes()
 		kill -TERM "$pid" 2>/dev/null
 	done
 	while [ "$i" -lt 10 ]; do
-		[ -n "$(agh_pids)" ] || return 0
+		[ -n "$(pgrep "$binname" 2>/dev/null)" ] || return 0
 		sleep 1
 		i=$((i + 1))
 	done
-	for pid in $(agh_pids); do
+	for pid in $(pgrep "$binname" 2>/dev/null); do
 		logger -t AdGuardHome "force-killing stuck AdGuardHome process $pid"
 		kill -KILL "$pid" 2>/dev/null
 	done
 	sleep 1
-	[ -z "$(agh_pids)" ]
+	[ -z "$(pgrep "$binname" 2>/dev/null)" ]
 }
 
 ensure_dnsmasq_port()
@@ -750,12 +663,12 @@ ensure_dnsmasq_port()
 
 	# Last resort: stop, free and start again.
 	logger -t AdGuardHome "dnsmasq restart on $want failed, retrying with stop/start"
-	dnsmasq_stop
+	/etc/init.d/dnsmasq stop 9>&- >/dev/null 2>&1
 	sleep 1
 	free_port_force "$want" "dnsmasq" || true
 	uci -q set dhcp.@dnsmasq[0].port="$want"
 	uci -q commit dhcp
-	dnsmasq_start
+	/etc/init.d/dnsmasq start 9>&- >/dev/null 2>&1
 	wait_port_listen "$want" 15
 }
 
@@ -815,169 +728,6 @@ prepare_dns_ports()
 
 	config_editor "dns.port" "$want_agh" "$configpath" || true
 	wait_port_free "$want_agh" 5 || true
-	return 0
-}
-
-rollback_exchange()
-{
-	local old_agh="$1" new_dns="$2" binname pid
-	binname="$(basename "$binpath")"
-	logger -t AdGuardHome "exchange rollback: AGH to $old_agh, dnsmasq to 53"
-	config_editor "dns.port" "$old_agh" "$configpath"
-	for pid in $(port_pids 53); do
-		[ "$(pid_name "$pid")" = "$binname" ] && kill -TERM "$pid" 2>/dev/null
-	done
-	wait_port_free 53 10
-	free_port_force 53 "exchange-rollback"
-	restart_dnsmasq_on 53 "$new_dns"
-	wait_agh_on "$old_agh" 15
-}
-
-use_port53()
-{
-	local old_agh old_dns new_dns
-	config_get configpath $CONFIGURATION configpath "/etc/AdGuardHome.yaml"
-	config_get binpath $CONFIGURATION binpath "/usr/bin/AdGuardHome"
-
-	old_agh="$(config_editor "dns.port" "" "$configpath" "1")"
-	[ -z "$old_agh" ] && old_agh="5553"
-	old_dns="$(uci -q get dhcp.@dnsmasq[0].port)"
-	[ -z "$old_dns" ] && old_dns="53"
-
-	if [ "$old_agh" = "53" ]; then
-		new_dns=""
-		if [ "$old_dns" = "53" ]; then
-			new_dns="$(find_free_port 1745)" || return 1
-			free_port_force "$new_dns" "exchange" || return 1
-			restart_dnsmasq_on "$new_dns" 53 || return 1
-			ADG_NEW_PORT="$new_dns"
-		else
-			ADG_NEW_PORT="$old_dns"
-		fi
-
-		if ! port_has_agh 53; then
-			if ! port_free 53; then
-				if ! free_port_force 53 "exchange"; then
-					if [ -n "$new_dns" ]; then
-						restart_dnsmasq_on 53 "$new_dns"
-					fi
-					return 1
-				fi
-			fi
-			if ! wait_agh_on 53 15; then
-				logger -t AdGuardHome "exchange: AdGuardHome is not listening on 53"
-				if [ -n "$new_dns" ]; then
-					restart_dnsmasq_on 53 "$new_dns"
-				else
-					restart_dnsmasq_on 53 "$old_dns"
-				fi
-				return 1
-			fi
-		fi
-		return 0
-	fi
-
-	new_dns="$(find_free_port 1745)" || return 1
-	free_port_force "$new_dns" "exchange" || return 1
-	if ! restart_dnsmasq_on "$new_dns" 53; then
-		logger -t AdGuardHome "exchange: dnsmasq failed to move to $new_dns"
-		restart_dnsmasq_on 53 "$new_dns"
-		return 1
-	fi
-
-	if ! port_free 53; then
-		if port_has_agh 53; then
-			logger -t AdGuardHome "exchange: port 53 still held by AdGuardHome"
-		else
-			free_port_force 53 "exchange" || {
-				rollback_exchange "$old_agh" "$new_dns"
-				return 1
-			}
-		fi
-	fi
-
-	if ! config_editor "dns.port" "53" "$configpath"; then
-		rollback_exchange "$old_agh" "$new_dns"
-		return 1
-	fi
-	# If procd did not restart the daemon after the YAML change, nudge it.
-	sleep 2
-	if ! port_has_agh 53; then
-		for pid in $(pgrep "$(basename "$binpath")" 2>/dev/null); do
-			kill -TERM "$pid" 2>/dev/null
-		done
-	fi
-	if ! wait_agh_on 53 25; then
-		logger -t AdGuardHome "exchange: AdGuardHome did not bind port 53"
-		rollback_exchange "$old_agh" "$new_dns"
-		return 1
-	fi
-	if ! dns_query_ok; then
-		logger -t AdGuardHome "exchange: DNS check failed, rolling back"
-		rollback_exchange "$old_agh" "$new_dns"
-		return 1
-	fi
-
-	ADG_NEW_PORT="$new_dns"
-	return 0
-}
-
-rm_port53()
-{
-	local old_agh old_dns target_agh binname pid
-	config_get configpath $CONFIGURATION configpath "/etc/AdGuardHome.yaml"
-	config_get binpath $CONFIGURATION binpath "/usr/bin/AdGuardHome"
-	binname="$(basename "$binpath")"
-
-	old_agh="$(config_editor "dns.port" "" "$configpath" "1")"
-	[ -z "$old_agh" ] && old_agh="53"
-	old_dns="$(uci -q get dhcp.@dnsmasq[0].port)"
-	[ -z "$old_dns" ] && old_dns="1745"
-
-	if [ "$old_agh" != "53" ]; then
-		[ "$old_dns" = "53" ] || restart_dnsmasq_on 53 "$old_dns"
-		ADG_NEW_PORT="$old_agh"
-		return 0
-	fi
-
-	target_agh="$(find_free_port 5553)" || return 1
-	free_port_force "$target_agh" "switch-to-redirect" || return 1
-
-	if ! config_editor "dns.port" "$target_agh" "$configpath"; then
-		return 1
-	fi
-
-	if ! wait_port_free 53 15; then
-		for pid in $(port_pids 53); do
-			[ "$(pid_name "$pid")" = "$binname" ] && kill -TERM "$pid" 2>/dev/null
-		done
-		wait_port_free 53 10 || true
-	fi
-
-	if ! port_free 53; then
-		for pid in $(port_pids 53); do
-			[ "$(pid_name "$pid")" = "$binname" ] && kill -KILL "$pid" 2>/dev/null
-		done
-		wait_port_free 53 5 || true
-	fi
-	if ! port_free 53; then
-		free_port_force 53 "switch-to-redirect" || true
-	fi
-
-	if ! restart_dnsmasq_on 53 "$old_dns"; then
-		logger -t AdGuardHome "redirect: dnsmasq failed to bind port 53, restoring exchange"
-		config_editor "dns.port" "53" "$configpath"
-		restart_dnsmasq_on "$old_dns" 53
-		wait_agh_on 53 20
-		return 1
-	fi
-
-	ADG_NEW_PORT="$target_agh"
-	if ! wait_agh_on "$target_agh" 15; then
-		logger -t AdGuardHome "redirect: AdGuardHome is not listening on $target_agh"
-		return 1
-	fi
-	dns_query_ok || logger -t AdGuardHome "warning: DNS check after switching to redirect failed"
 	return 0
 }
 
@@ -1248,13 +998,13 @@ backup() {
 
 start_lease_sync()
 {
-	[ -x "$ADG_LEASE_SCRIPT" ] || return 1
+	[ -x /usr/share/AdGuardHome/agh_leases.sh ] || return 1
 	command -v jq >/dev/null 2>&1 || return 1
 	# A direct 'start' while running must not add a second watcher.
-	pgrep -f "$ADG_LEASE_SCRIPT watch" >/dev/null 2>&1 && return 0
+	pgrep -f "/usr/share/AdGuardHome/agh_leases.sh watch" >/dev/null 2>&1 && return 0
 
 	procd_open_instance
-	procd_set_param command "$ADG_LEASE_SCRIPT" watch
+	procd_set_param command /usr/share/AdGuardHome/agh_leases.sh watch
 	procd_set_param respawn 3600 5 0
 	procd_set_param stderr 1
 	procd_close_instance
@@ -1527,7 +1277,7 @@ stop_service()
 	local binname oldpids
 	config_get binpath $CONFIGURATION binpath "/usr/bin/AdGuardHome"
 	binname="${binpath##*/}"
-	oldpids="$(agh_pids)"
+	oldpids="$(pgrep "$binname" 2>/dev/null)"
 	if [ -n "$binname" ] && [ -n "$oldpids" ]; then
 		(
 			sleep 8
