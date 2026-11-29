@@ -16,8 +16,8 @@
   "title": "概览",
   "order": 1,
   "action": {
-   "type": "cbi",
-   "path": "AdGuardHome/overview"
+   "type": "view",
+   "path": "luci-app-adguardhome/overview"
   }
  },
  "admin/services/AdGuardHome/base": {
@@ -40,8 +40,8 @@
   "title": "日志",
   "order": 4,
   "action": {
-   "type": "form",
-   "path": "AdGuardHome/log"
+   "type": "view",
+   "path": "luci-app-adguardhome/log"
   }
  },
  "admin/services/AdGuardHome/manual": {
